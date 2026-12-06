@@ -81,7 +81,12 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
     eşleşmeden sonra bu servise "get caps" yazıyor olabilir (Write Command, ab5e0002); emülatör bu yazmaları
     reddediyor ("Niezaimplementowane polecenie") → cevapsız kalan Stick bağlantıyı kesip yeniden deniyor (görülen
     döngü). Sonraki denemede btmon'da `Write Command` + ab5e handle'ları aranmalı; gerekirse ATVV caps cevabı
-    taklit edilmeli (Google ATVV belgesi). Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
+    taklit edilmeli (Google ATVV belgesi).
+  - **Projenin kendi test notları (HARDWARE_TESTS.md) aynı sorunu yaşamış:** emülatör yeniden başlatılınca Android'in
+    HID Host'u yavaş/başarısız yeniden bağlanmış; çözüm için Bluetooth yeniden başlatma ve ADB ile **açık HID profil
+    bağlantısı** gerekmiş ("one-time profile connect after installing/restarting the bridge"). Bizde Stick'te Wi-Fi/ADB
+    olmadığı için bu adım yapılamadı; emülatörü birkaç kez yeniden başlatmamız da durumu kötüleştirmiş olabilir.
+    Kumanda gelip Stick Wi-Fi'a bağlanınca: emülatör tek süreçte açık kalsın, gerekirse ADB ile HID profil bağlantısı. Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
 - Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
 
 ## Denenecekler / sonra
