@@ -99,11 +99,13 @@ Ayrıntılı geçmiş ve nedenler: [docs/notlar/bluetooth-kumanda.md](../docs/no
 
 | TV kutusu | Bilgisayar | Bluetooth çipi | Sistem | Sonuç | Tarih |
 |---|---|---|---|---|---|
-| Xiaomi Mi TV Stick (MiTVStick) | Lenovo ThinkPad E14 Gen 3 | Realtek RTL8822CE (Bluetooth 5.1, USB 0bda:c123) | CachyOS, KDE Plasma 6.8, çekirdek 7.3, BlueZ 5.88 | ✓ Fabrika ayarlarındaki Stick kurulum sihirbazından eşleşti, kurulum bu programla tamamlandı. İlk eşleşme birkaç deneme sürebiliyor (aşağıda). | 6 Aralık 2026 |
+| Xiaomi Mi TV Stick (MiTVStick) | Lenovo ThinkPad E14 Gen 3 | Realtek RTL8822CE (Bluetooth 5.1, USB 0bda:c123) | CachyOS, KDE Plasma 6.8, çekirdek 7.3, BlueZ 5.88 | ✓ Fabrika ayarlarındaki Stick kurulum sihirbazından eşleşti, kurulum bu programla tamamlandı. USB güç tasarrufu düzeltmesinden önce ilk eşleşme birkaç deneme sürdü (aşağıda). | 6 Aralık 2026 |
 
-**Bilinen durum (Realtek çip):** Stick eşleşme isteğini bağlantıyla neredeyse aynı anda gönderiyor; bu çip bazen
-o ilk paketi Linux'a "bağlantı kuruldu" haberinden önce iletiyor ve Linux paketi atıyor. Stick birkaç saniye sonra
-yeniden dener; birkaç denemede tutuyor (bir kez 4. denemede). Başka çiplerde (ör. Intel) farklı olabilir.
+**Bilinen durum (USB Bluetooth çipleri, özellikle Realtek):** Stick eşleşme isteğini bağlantıyla neredeyse aynı
+anda gönderiyor. Çipin USB güç tasarrufu açıkken (boşta uykuya geçerken) bu ilk paket bazen Linux'a "bağlantı
+kuruldu" haberinden önce varıyor ve atılıyordu (fabrika ayarı testinde 4 denemenin 3'ü). Program artık Bağlan'da
+çipin USB güç tasarrufunu kapatıyor, "normale döndür"de eski haline getiriyor; bu yapılınca 3/3 denemede paket
+kaybı olmadı. Yine de takılırsa program 6 sn sonra bağlantıyı koparıp Stick'in yeniden denemesini sağlıyor.
 
 ## Sonucunu bildir
 

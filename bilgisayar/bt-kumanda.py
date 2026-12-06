@@ -695,11 +695,40 @@ def cip_bekle(m):
     return m.cip()
 
 
+USB_GUC_YEDEK = Path('/run/tvkumanda-usb-guc')
+
+
+def usb_guc(i, deger=None):
+    """Çipin USB güç tasarrufu (power/control: auto = uykuya geçebilir, on = hep uyanık).
+
+    Neden: eşleşme yayını sırasında bilgisayarla çip arasında trafik olmadığından USB 2 sn sonra uykuya geçiyor.
+    Stick bağlanınca çip USB'yi uyandırıyor; uyanırken veri kanalı olay kanalından birkaç ms önce cevap verirse
+    Stick'in eşleşme isteği "bağlantı kuruldu" olayından önce varıyor ve çekirdek onu atıyor ("ACL packet for unknown
+    connection handle"; 6 Aralık fabrika ayarı testinde 3 deneme). Çekirdeğin poll-sync düzeltmesi bu sırayı yalnızca
+    USB uyanıkken koruyabiliyor. Çip USB değilse (ör. UART) bir şey yapmaz.
+    """
+    yol = Path(f'/sys/class/bluetooth/hci{i}/device/../power/control')
+    if not yol.exists() or not (yol.parent.parent / 'idVendor').exists():
+        return None
+    if deger is None:
+        return yol.read_text().strip()
+    yol.write_text(deger)
+    return deger
+
+
 def h_baglan(hazir, eslesme=True):
     m = Mgmt()
     if yeniden_eslesmeye_izin():
         time.sleep(1)
     i = cip_bekle(m)
+    try:
+        onceki = usb_guc(i)
+        if onceki and onceki != 'on':
+            USB_GUC_YEDEK.write_text(onceki)
+            usb_guc(i, 'on')
+            yaz(f'ADIM: Bluetooth çipinin USB güç tasarrufu kapatıldı (önceki: {onceki})')
+    except OSError as e:
+        yaz(f'UYARI: USB güç tasarrufu kapatılamadı: {e}')
     bitler = m.ayarlar(i)
     if bitler & BREDR or bitler & STATIC or not bitler & POWERED:
         yaz("ADIM: Bluetooth yalnızca BLE'ye alınıyor")
@@ -737,6 +766,12 @@ def h_baglan(hazir, eslesme=True):
 def h_geri():
     m = Mgmt()
     i = m.cip()
+    try:
+        if USB_GUC_YEDEK.exists():
+            usb_guc(i, USB_GUC_YEDEK.read_text().strip() or 'auto')
+            USB_GUC_YEDEK.unlink()
+    except OSError as e:
+        yaz(f'UYARI: USB güç tasarrufu geri alınamadı: {e}')
     try:
         m.komut(REMOVE_ADV, i, b'\x01')
     except MgmtHatasi:
@@ -1021,15 +1056,30 @@ class Pencere:
         p = subprocess.Popen(komut, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, bufsize=1)
 
+        # Çıktıyı ham okuyup satırlara biz bölüyoruz: readline() Python tamponunda kalan ikinci satırı, bir sonraki
+        # veri gelene kadar bekletiyordu (ör. SESSIZ ile aynı anda gelen KOPTU 20 sn geç işleniyordu).
+        fd = p.stdout.fileno()
+        os.set_blocking(fd, False)
+        tampon = bytearray()
+
         def okundu(_kaynak, kosul):
-            satir = p.stdout.readline()
-            if satir:
-                satir_isle(satir.rstrip('\n'))
+            try:
+                parca = os.read(fd, 65536)
+            except BlockingIOError:
                 return True
+            if parca:
+                tampon.extend(parca)
+                while b'\n' in tampon:
+                    satir, _, kalan = bytes(tampon).partition(b'\n')
+                    tampon[:] = kalan
+                    satir_isle(satir.decode(errors='replace'))
+                return True
+            if tampon:
+                satir_isle(bytes(tampon).decode(errors='replace'))
             p.wait()
             bitti(p.returncode)
             return False
-        GLib.io_add_watch(p.stdout, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, okundu)
+        GLib.io_add_watch(fd, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP, okundu)
         return p
 
     @staticmethod

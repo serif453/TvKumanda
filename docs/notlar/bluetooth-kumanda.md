@@ -214,6 +214,18 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   - 6 sn'de soketi bırakmak işe yaramadı (bekleyen SMP bağlantıyı 30 sn tutuyor). Düzeltme (22:32): sessiz
     bağlantıda sunucu `Device1.Disconnect` ile bağlantıyı gerçekten koparıyor; Stick yeniden dener. Henüz bir kayıp
     paket durumunda görülmedi.
+- **Kök neden bulundu: USB güç tasarrufu (22:49).** Ölçüm: başarısız denemelerde Pairing Request "LE Enhanced
+  Connection Complete"ten ~2,5 ms önce geliyor; başarılıda 27 ms sonra. Çipin USB `power/control` = `auto`
+  (2 sn boşta uyku). Eşleşme yayını sırasında host trafiği olmadığından USB uykuya geçiyor; Stick bağlanınca çip
+  uyandırıyor, uyanırken bulk (ACL) uç noktası interrupt (olay) uç noktasından önce cevap verebiliyor. Çekirdekte
+  `CONFIG_BT_HCIBTUSB_POLL_SYNC=y` var ama sırayı yalnızca USB uyanıkken koruyor. Düzeltme: yardımcı Bağlan'da
+  `/sys/class/bluetooth/hciN/device/../power/control` = `on` (önceki değer `/run/tvkumanda-usb-guc`), `geri`'de
+  eski değere döner. Deneme: bilgisayardaki eşleşme 3 kez silindi (Stick eski anahtarla gelir, 6 sn sessiz →
+  koparılır, ikinci bağlantıda baştan eşleşir): 3/3 çekirdek hiç paket atmadı, 23–35 sn'de eşleşti ve abone oldu.
+  Fabrika/kurulum ekranı senaryosunda ayrıca doğrulanmalı. Kalıcı düzeltme çekirdekte olmalı (bilinmeyen bağlantıya
+  ait ACL'yi kısa süre bekletmek): linux-bluetooth listesine btmon kaydıyla bildirilebilir.
+- Pencere: süreç çıktısı `readline()` ile okununca aynı anda gelen ikinci satır bir sonraki veriye kadar bekliyordu
+  (KOPTU 20 sn geç); artık ham okunup satırlara bölünüyor.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
