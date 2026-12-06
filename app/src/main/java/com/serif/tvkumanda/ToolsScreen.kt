@@ -89,7 +89,9 @@ private val toolGroups = listOf(
     )),
     ToolGroup("Deneysel", listOf(
         Tool("Ekran yansıtma", Icons.Outlined.ScreenShare, experimental = true, id = ToolId.MIRROR),
-        Tool("Telefonu TV hoparlörüne bağla", Icons.Outlined.Speaker, experimental = true, id = ToolId.PHONE_SPEAKER)
+        Tool("Telefonu TV hoparlörüne bağla", Icons.Outlined.Speaker, experimental = true, id = ToolId.PHONE_SPEAKER),
+        // Wi-Fi'sız, kumandası kayıp cihaz (ör. Mi TV Stick) için: TV bağlantısı gerekmez
+        Tool("Bluetooth kumanda", Icons.Outlined.Bluetooth, experimental = true, offline = true, id = ToolId.BT_REMOTE)
     ))
 )
 

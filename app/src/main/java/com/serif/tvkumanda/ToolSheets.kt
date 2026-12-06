@@ -47,7 +47,7 @@ enum class ToolId { SYSTEM_INFO, PERFORMANCE, RUNNING_APPS, FREE_RAM, CLEAR_CACH
     PRIVATE_DNS, HOME_SWITCH, DEBLOAT, TERMINAL, LOGS,
     CONN_TEST, DIAG_LOG, NET_SCAN, ALL_TVS,
     SLEEP_TIMER, WAKE_TIME, SCREEN_TIME,
-    SCREEN_REC, MIRROR, PHONE_SPEAKER }
+    SCREEN_REC, MIRROR, PHONE_SPEAKER, BT_REMOTE }
 
 /** Pencere içindeki sonuç satırı. */
 internal data class ToolResult(val ok: Boolean, val text: String)
@@ -104,6 +104,7 @@ fun ToolSheet(id: ToolId, name: String, icon: ImageVector, adb: Boolean, onDismi
                 ToolId.SCREEN_REC -> ScreenRecTool()
                 ToolId.MIRROR -> LiveTool(screen = true)
                 ToolId.PHONE_SPEAKER -> LiveTool(screen = false)
+                ToolId.BT_REMOTE -> BleRemoteTool()
                 ToolId.APP_MANAGER, ToolId.FILE_BROWSER, ToolId.DEBLOAT, ToolId.TERMINAL, ToolId.LOGS -> {}
             }
         }
@@ -143,6 +144,7 @@ private fun description(id: ToolId) = when (id) {
     ToolId.SCREEN_REC -> "TV ekranını videoya çeker"
     ToolId.MIRROR -> "Telefonun ekranı ve sesi TV'de görünür"
     ToolId.PHONE_SPEAKER -> "Telefonun sesi TV'nin hoparlöründen çalar"
+    ToolId.BT_REMOTE -> "Wi-Fi'sız cihazı Bluetooth ile yönet"
 }
 
 /** Arka planda TV işi çalıştırmak için küçük yardımcı. */

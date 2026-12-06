@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bluetooth kumanda modu yarıda kaldıysa telefonun Bluetooth adı eski haline döner
+        BleRemote.restoreNameIfLeft(this)
         // Kenardan kenara: arka plan saat şeridinin ve alttaki çizginin arkasına kadar uzanır (şeritler şeffaf, simgeler açık renk)
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

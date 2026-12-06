@@ -29,6 +29,13 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- DLNA: ağdaki oynatıcıları bulmak için çoklu yayın (yerel ağ) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Bluetooth kumanda modu (deneysel): telefon, Wi-Fi'sız cihaza Bluetooth kumanda olarak görünür.
+         Konum için kullanılmaz; yalnızca yayın ve bağlantı. Android 11 ve öncesinde eski izinler kurulumda verilir. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <queries>
         <intent>

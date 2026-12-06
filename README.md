@@ -106,6 +106,12 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
   hoparlörüne bağlama (telefonda çalan ses TV'den gelir). İkisi de ADB gerektirmez; ADB ile bağlıyken yayın TV'deki VLC'de doğrudan açılır (en iyi bu çalışıyor). TV'de 2-3 saniye gecikme olur;
   slayt, fotoğraf, müzik ve podcast için uygundur, oyun ya da video izlerken ses senkronu için değil. Telefon sesini
   yakalamak Android 10 ve üstünü ister; bazı uygulamalar (ör. Spotify) sesinin yakalanmasına izin vermez
+- **Bluetooth kumanda (deneysel):** Wi-Fi'a bağlı olmayan, kumandası kayıp bir cihazı (ör. Xiaomi Mi TV Stick)
+  telefondan Bluetooth ile yönetmek için. Telefon 2 dakika boyunca Home+Menu'ye basılmış bir Mi kumandası gibi
+  görünür; cihaz eşleşince yön tuşları, OK, Geri, Ana ekran, Menü, ses tuşları ve telefon klavyesiyle yazma
+  (ör. Wi-Fi şifresi) çalışır. Wi-Fi, ADB ya da TV bağlantısı gerekmez. Bu sürede telefonun Bluetooth adı geçici
+  olarak değişir, sonra eski haline döner. Türkçe harfler (ş, ğ, ı…) bu yolla yazılamaz. Henüz gerçek bir
+  Mi TV Stick'te denenmedi; telefonun Android 8 ve üstü, BLE yayın desteği olan bir telefon olması gerekir
 
 ### Kısayollar
 - Sık yaptığın işleri tek dokunuşa indir: bir kısayol, sırayla çalışan adımlardan oluşur (tuş basma, uygulama açma,
@@ -150,6 +156,7 @@ Menü adları markaya göre biraz farklı olabilir.
 | ADB onay sorusu kayboldu | Uygulamada yeniden bağlan; soru TV'de tekrar çıkar |
 | Netflix vb. ekran görüntüsünde siyah | Korumalı videolar görüntülenemez; bu bir hata değil |
 | MKV, AVI gibi videolar Cast'te açılmıyor | TV'nin Chromecast oynatıcısı bu biçimleri genelde desteklemez. DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
+| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | **Araçlar → Bluetooth kumanda** (deneysel): telefon Bluetooth kumanda gibi görünür; cihaz eşleşince Wi-Fi'a bağlanabilirsin |
 | TS videosu Cast'te açılmıyor | Uygulama nedenini yazar; görüntü ya da ses biçimi uygun değilse DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
 
 ## Sorun bildirme

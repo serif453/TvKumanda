@@ -61,6 +61,7 @@ Tek modül (`app`), Jetpack Compose, paket `com.serif.tvkumanda`. Ayrıntılar p
     performans, ekran kaydı (`docs/notlar/araclar.md`). **`id`'si olmayan kutucuk henüz hazır değildir.**
   - Canlı yayın: ekran yansıtma + telefonu TV hoparlörü yapma (`docs/notlar/canli-yayin.md`).
   - IR kumanda: telefonun kızılötesi vericisi, Flipper-IRDB + SmartIR + çevrimiçi irdb (`docs/notlar/ir.md`).
+  - Bluetooth kumanda (deneysel): telefon Wi-Fi'sız cihaza BLE kumanda olarak görünür, `BleRemote.kt` + `HidKeys.kt` (`docs/notlar/bluetooth-kumanda.md`).
   - Kısayollar: `ShortcutsScreen.kt` (ekran, düzenleyiciler) + `Shortcuts.kt` (adım modeli, JSON kaydı, şablonlar, adım motoru; `ShortcutsTest`); TV ile konuşan kısım `MainActivity.runShortcut` (`docs/notlar/kumanda.md` → Kısayollar).
   - Ayarlar: sol üstteki ⚙️ → tam sayfa `SettingsPage`, değerler `AppSettings` (`AppSettings.kt`; `docs/notlar/kumanda.md`).
 - **Testler** `app/src/test`: saf kod test edilir (protokoller, DLNA, altyazı, ağ, canlı yayın, ekran kaydı, sistem bilgisi,
