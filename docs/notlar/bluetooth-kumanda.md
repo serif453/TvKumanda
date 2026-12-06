@@ -187,7 +187,8 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   gi, GTK 3, pkexec, bluez) ve dağıtıma göre komutu alır, onay sorup kurar, `bt-kumanda.py menu` ile menüye ve
   `~/.local/bin/bt-kumanda`'ya ekler, açar. `--kaldir`. `| bash` ile stdin betiğin kendisi olduğu için sorular ve
   paket yöneticisi `/dev/tty`'den beslenir (açılamazsa /dev/null). Geçici ev klasöründe ve sahte eksik paketle
-  denendi; gerçek bir dağıtımda (özellikle Ubuntu canlı USB) henüz denenmedi.
+  denendi; Serif'in bilgisayarında gerçek tek satırla (GitHub'dan) kuruldu, açıldı, Stick bağlandı (20:09). Ubuntu
+  canlı USB'de ve eksik paketli gerçek bir dağıtımda henüz denenmedi.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
