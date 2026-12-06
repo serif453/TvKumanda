@@ -2,6 +2,28 @@
 
 Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
 
+## GÜNCEL DURUM (7 Aralık 2026 gece) — önce burayı oku
+
+- **Telefondaki araç** (Araçlar → Bluetooth kumanda): kumandası olmayan Mi Stick'e kendiliğinden eşleşemiyor
+  (Android uygulaması gerçek kumandanın yayınını ve NoInputNoOutput'u veremez). "Aksesuar ekle"ye ulaşılabilen
+  cihazlarda çalışır. Değişmedi.
+- **Linux bilgisayar aracı = çözüm, ayrı depoda:** `serif453/mi-box-mi-tv-stick-linux-remote`
+  (yerelde `~/Projeler/mi-box-mi-tv-stick-linux-remote`; tek dosya `bt-kumanda.py` + `kur.sh` + README + `docs/images/`).
+  Fabrika ayarlarındaki Mi TV Stick kurulum sihirbazından ilk denemede (10 sn) eşleşti, kurulum bu araçla yapıldı.
+  Kurulum: `wget -qO- https://raw.githubusercontent.com/serif453/mi-box-mi-tv-stick-linux-remote/main/kur.sh | bash`.
+  Serif'in bilgisayarında kurulu (`~/.local/share/tvkumanda/`, menüde BT Kumanda). İngilizce/Türkçe arayüz.
+  Bu depoda `bilgisayar/` yalnızca yönlendirme.
+- **Açık işler (Serif'in sırası değil, öneri):**
+  1. Sosyal önizleme görselini Serif yükleyecek (GitHub → Settings → Social preview → `docs/images/social-preview.png`).
+  2. XDA (Mi TV Stick bölümü) ve Reddit (r/AndroidTV, r/Xiaomi, r/linux) için İngilizce duyuru taslakları (gönderen Serif).
+  3. Ubuntu canlı USB tarifi denenmedi (paketler hazır mı, pkexec şifresiz mi).
+  4. Başka cihazlar: Mi TV Stick 4K, Mi Box S/4; özellikle Intel çipli bir bilgisayar.
+  5. İsteğe bağlı `bt-kumanda rapor` modu (issue için sistem bilgisi).
+  6. Çekirdek hatası (ACL bilinmeyen bağlantı → atılıyor) linux-bluetooth listesine btmon kaydıyla bildirilebilir.
+- Sistem durumu: Serif'in `/etc/bluetooth/main.conf`'unda `JustWorksRepairing = confirm` var (program yazdı);
+  sabahki `DeviceID = false` yedeğe dönüldüğü için gitti. Yedek: `/etc/bluetooth/main.conf.mibox-pnp-backup`.
+- Yedek Mi kumandaları (XMRM-006) 8 Aralık'ta geliyor.
+
 ## Neden
 - 6 Aralık 2026, Serif: Mi TV Stick'in kumandası kayıp, Stick Wi-Fi'a bağlı değil, HDMI-CEC kapalı. Kumanda
   eşleşmesi kumandada Home+Menu (bazı modellerde Home+Apps) ile başlıyor; Stick'te "kumanda eşleştir" ekranı
