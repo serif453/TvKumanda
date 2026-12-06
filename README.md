@@ -110,8 +110,11 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
   telefondan Bluetooth ile yönetmek için. Telefon 2 dakika boyunca Home+Menu'ye basılmış bir Mi kumandası gibi
   görünür; cihaz eşleşince yön tuşları, OK, Geri, Ana ekran, Menü, ses tuşları ve telefon klavyesiyle yazma
   (ör. Wi-Fi şifresi) çalışır. Wi-Fi, ADB ya da TV bağlantısı gerekmez. Bu sürede telefonun Bluetooth adı geçici
-  olarak değişir, sonra eski haline döner. Türkçe harfler (ş, ğ, ı…) bu yolla yazılamaz. Henüz gerçek bir
-  Mi TV Stick'te denenmedi; telefonun Android 8 ve üstü, BLE yayın desteği olan bir telefon olması gerekir
+  olarak değişir, sonra eski haline döner. Türkçe harfler (ş, ğ, ı…) bu yolla yazılamaz. Cihazın
+  "Kumanda ve aksesuarlar → Aksesuar ekle" ekranından eşleşir (Philips'te telefon listede görünüyor).
+  **Kumandası hiç olmayan bir cihaza kendiliğinden eşleşme çalışmıyor:** Mi TV Stick bu yayına tepki vermedi; telefondan
+  başlatılan eşleşmede de cihaz ekranında "Eşleştir" onayı istiyor (Android, ekranı olan cihazlarla onaysız eşleşmeye
+  izin vermiyor). Android 8 ve üstü, BLE yayın desteği olan bir telefon gerekir
 
 ### Kısayollar
 - Sık yaptığın işleri tek dokunuşa indir: bir kısayol, sırayla çalışan adımlardan oluşur (tuş basma, uygulama açma,
@@ -156,7 +159,7 @@ Menü adları markaya göre biraz farklı olabilir.
 | ADB onay sorusu kayboldu | Uygulamada yeniden bağlan; soru TV'de tekrar çıkar |
 | Netflix vb. ekran görüntüsünde siyah | Korumalı videolar görüntülenemez; bu bir hata değil |
 | MKV, AVI gibi videolar Cast'te açılmıyor | TV'nin Chromecast oynatıcısı bu biçimleri genelde desteklemez. DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
-| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | **Araçlar → Bluetooth kumanda** (deneysel): telefon Bluetooth kumanda gibi görünür; cihaz eşleşince Wi-Fi'a bağlanabilirsin |
+| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | Cihaz eski Wi-Fi'ını görürse kendiliğinden bağlanır: telefonun hotspot'unu eski ağ adı ve şifresiyle aç. HDMI-CEC açıksa TV'nin kendi kumandası da işe yarar. Olmazsa yedek kumanda gerekir (Bluetooth kumanda aracı onay ekranını geçemiyor) |
 | TS videosu Cast'te açılmıyor | Uygulama nedenini yazar; görüntü ya da ses biçimi uygun değilse DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
 
 ## Sorun bildirme

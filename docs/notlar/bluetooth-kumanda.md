@@ -46,6 +46,12 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
   kendi tanıdığı adlarda onayı kendisinin verip vermediği bilinmiyor; v0.181 bunu dener ve kayda eşleşme türünü yazar.
 - Stick'te HDMI-CEC kapalı (Philips'te EasyLink açık, Stick ARC girişinde) → Philips kumandası Stick'e ulaşmıyor.
 
+- v0.181 Mi Stick (04:35, tam 2 dk): yayın her 15 sn'de doğru adla başladı ("MI RC" / "Xiaomi RC"), ama hiçbir cihaz
+  bağlanmadı, eşleşme isteği de gelmedi. **Sonuç:** Stick'in arka plandaki kendiliğinden eşleşmesi telefonun yayınına
+  tepki vermiyor (muhtemelen gerçek kumandanın sınırlı-keşfedilebilir bayrağı / sabit adresi gerekiyor; normal
+  uygulama veremez). Bu yol kapandı; Serif'e eski Wi-Fi'ı geri getirme ya da yedek kumanda önerildi.
+- Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
+
 ## Denenecekler / sonra
 - Serif'in Honor telefonu + Mi TV Stick'te ilk deneme (v0.180). Olmazsa: teşhis kaydına bak ("BT kumanda:" satırları).
 - Olmazsa sıradaki fikirler: eşleşmeyi telefondan başlatmak (Stick'i tarayıp `createBond`), klasik HID
