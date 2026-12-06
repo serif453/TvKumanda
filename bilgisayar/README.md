@@ -35,7 +35,12 @@ python3 bilgisayar/bt_kumanda.py
 
 Yazı yazılamaz: Mi kumandasında klavye yok. Wi-Fi şifresini TV'deki ekran klavyesinde oklarla gir.
 
-**Tuşlar gitmiyor, TV'de eşleşme animasyonu var:** Stick'te Xiaomi RC'yi Unut, sonra Aksesuar ekle → Xiaomi RC.
+**Stick adresi gerekmez:** ilk Bağlan'da adres boşsa pencere eşleşen ilk cihazı bulup kaydeder. Başka bir Stick için
+"Ayarlar ve kayıt" → **Başka cihaz eşleştir**.
+
+**Tuşlar gitmiyor, "Bağlanıyor…"da kalıp kopuyor ya da TV'de eşleşme animasyonu var:** Stick yeniden eşleşmek
+istiyor. Stick'te açık bir ayar ekranı varsa Geri ile çık; olmazsa Xiaomi RC'yi Unut, sonra Aksesuar ekle →
+Xiaomi RC.
 
 ## Nasıl çalışıyor
 

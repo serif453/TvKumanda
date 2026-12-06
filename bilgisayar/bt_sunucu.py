@@ -14,9 +14,9 @@ Bu sunucu:
   - Eşleşme, şifreleme ve anahtarlar bluetoothd'de kalır; bu sunucu D-Bus ile bir eşleşme ajanı (NoInputNoOutput)
     ve yeniden bağlanma yayını kaydeder.
 
-Kullanım: bt_sunucu.py --hedef <Stick adresi> [--profil xiaomi-rc-profile.json] [--tablo]
+Kullanım: bt_sunucu.py [--hedef <Stick adresi>] [--profil xiaomi-rc-profile.json] [--tablo]
 Standart girişten komut: up down left right ok back home power vol+ vol- mute play menu status quit
-Standart çıkış (pencere okur): HAZIR, BLUEZ_YENIDEN (çıkış kodu 3), BAGLANIYOR, BAGLANDI (Stick konuşuyor), KOPTU, ABONE, GONDERILDI, DURUM, HATA ...
+Standart çıkış (pencere okur): HAZIR, YENI_HEDEF <adres>, BLUEZ_YENIDEN (çıkış kodu 3), BAGLANIYOR, BAGLANDI (Stick konuşuyor), KOPTU, ABONE, GONDERILDI, DURUM, HATA ...
 
 Root gerekmez. GPL-3.0, TV Kumanda projesinin parçası.
 """
@@ -187,6 +187,9 @@ class Baglanti:
         op, t = pdu[0], self.s.tablo
         if not self.hazir:
             self.hazir = True
+            if self.s.hedef is None and self.s.eslesmis_mi(self.adres):
+                self.s.hedef = self.adres      # eşleşme modunda zaten eşleşmiş bir cihaz bağlandı
+                yaz('YENI_HEDEF', self.adres)
             yaz('BAGLANDI', self.adres)
         if os.environ.get('BT_IZ'):
             yaz('IZ <', pdu.hex())
@@ -277,14 +280,24 @@ class Baglanti:
 
 
 class Ajan(dbus.service.Object):
-    """Just Works eşleşmesini sormadan onaylar (yalnızca hedef Stick)."""
-    def __init__(self, bus, yol, hedef):
+    """Just Works eşleşmesini sormadan onaylar.
+
+    Hedef adres varsa yalnızca onu; yoksa (eşleşme modu) ilk eşleşen cihazı kabul eder ve hedef yapar. Eşleşme modu
+    yalnızca kullanıcı Bağlan'a basıp 3 dakikalık eşleşme yayınını açtığında anlamlı; o sırada başka birinin kendi
+    isteğiyle "Xiaomi RC"ye eşleşmeye çalışması pek olası değil.
+    """
+    def __init__(self, bus, yol, sunucu):
         super().__init__(bus, yol)
-        self.hedef = '/dev_' + hedef.replace(':', '_')
+        self.s = sunucu
 
     def kontrol(self, cihaz):
-        if not str(cihaz).endswith(self.hedef):
-            yaz('HATA başka cihaz eşleşmek istedi, reddedildi', cihaz)
+        adres = str(cihaz).rsplit('/dev_', 1)[-1].replace('_', ':').upper()
+        if self.s.hedef is None:
+            self.s.hedef = adres
+            yaz('YENI_HEDEF', adres)
+            return
+        if adres != self.s.hedef:
+            yaz('HATA başka cihaz eşleşmek istedi, reddedildi', adres)
             raise dbus.exceptions.DBusException('Yalnızca Stick', name='org.bluez.Error.Rejected')
 
     @dbus.service.method('org.bluez.Agent1', in_signature='o')
@@ -331,7 +344,7 @@ class Yayin(dbus.service.Object):
 class Sunucu:
     def __init__(self, hedef, profil_yolu):
         import json
-        self.hedef = hedef.upper()
+        self.hedef = hedef.upper() if hedef else None   # None: eşleşme modu
         self.tablo, self.rapor1 = tablo_kur(json.loads(Path(profil_yolu).read_text()))
         self.baglanti = None
         self.dinle = None
@@ -352,6 +365,7 @@ class Sunucu:
         else:
             raise SystemExit('HATA Bluetooth adaptörü bulunamadı (bluetoothd çalışıyor mu?)')
         adres = str(nesneler[adaptor_yol]['org.bluez.Adapter1']['Address'])
+        self.bus, self.adaptor_yol = bus, adaptor_yol
 
         # ATT kanalı: bluetoothd'den sonra dinlemeye başlayan kazanır
         self.dinle = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, socket.BTPROTO_L2CAP)
@@ -359,7 +373,7 @@ class Sunucu:
         self.dinle.listen(1)
         GLib.io_add_watch(self.dinle.fileno(), GLib.IO_IN, self.kabul)
 
-        self.ajan = Ajan(bus, '/tvkumanda/ajan', self.hedef)
+        self.ajan = Ajan(bus, '/tvkumanda/ajan', self)
         yonetici = dbus.Interface(bus.get_object('org.bluez', '/org/bluez'), 'org.bluez.AgentManager1')
         yonetici.RegisterAgent('/tvkumanda/ajan', 'NoInputNoOutput')
         yonetici.RequestDefaultAgent('/tvkumanda/ajan')
@@ -375,6 +389,8 @@ class Sunucu:
 
         GLib.io_add_watch(sys.stdin.fileno(), GLib.IO_IN | GLib.IO_HUP, self.komut_oku)
         yaz('HAZIR adaptör %s, tablo 0x0001-0x%04x, tuş raporu 0x%04x' % (adres, len(self.tablo), self.rapor1.kol))
+        if self.hedef is None:
+            yaz('ESLESME_MODU ilk eşleşen cihaz kabul edilecek')
         # bluetoothd yeniden başlarsa (ör. uykudan uyanınca) ATT kanalı, yayın ve ajan ona geçer/kaybolur.
         # Kendimizi yamamak yerine çıkıyoruz; pencere Bağlan'ı (ayar + yayın + yeni sunucu) yeniden çalıştırır.
         bus.add_signal_receiver(self.bluez_degisti, signal_name='NameOwnerChanged',
@@ -388,6 +404,14 @@ class Sunucu:
             except dbus.exceptions.DBusException:
                 pass
 
+    def eslesmis_mi(self, adres):
+        try:
+            yol = self.adaptor_yol + '/dev_' + adres.replace(':', '_')
+            ozel = dbus.Interface(self.bus.get_object('org.bluez', yol), 'org.freedesktop.DBus.Properties')
+            return bool(ozel.Get('org.bluez.Device1', 'Paired'))
+        except dbus.exceptions.DBusException:
+            return False
+
     def bluez_degisti(self, _ad, eski, yeni):
         if eski and not yeni:
             yaz('BLUEZ_YENIDEN bluetoothd kapandı (uyku ya da yeniden başlatma)')
@@ -397,7 +421,7 @@ class Sunucu:
     def kabul(self, *_):
         sock, (adres, *_) = self.dinle.accept()
         adres = adres.upper()
-        if adres != self.hedef:
+        if self.hedef is not None and adres != self.hedef:
             yaz('HATA beklenmeyen cihaz bağlandı', adres)
             sock.close()
             return True
@@ -446,7 +470,7 @@ class Sunucu:
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--hedef', required=True, help='Stick Bluetooth adresi')
+    a.add_argument('--hedef', default='', help='Stick Bluetooth adresi (boş: eşleşme modu, ilk eşleşen cihaz)')
     a.add_argument('--profil', default=str(VARSAYILAN_PROFIL))
     a.add_argument('--tablo', action='store_true', help='yalnızca tabloyu yazdır ve çık')
     g = a.parse_args()

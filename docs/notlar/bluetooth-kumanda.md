@@ -139,9 +139,16 @@ Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.
     "Invalid Index" (BLE'ye alma ve eşleşme yayını başarısız, tuşlar yine gitti çünkü sunucu adaptörü D-Bus'tan
     buluyor). `bt_hazirla.sh` artık birincil denetleyicinin numarasını `btmgmt info`'dan bulup `--index` veriyor.
   - Stick bağlıyken yalnızca yayın başarısız olursa pencere kırmızı değil yeşil + uyarı gösterir.
+- **Otomatik cihaz bulma (19:05, yapıldı):** `--hedef` boşsa sunucu "eşleşme modu"nda: ajan ilk eşleşen cihazı
+  kabul edip `YENI_HEDEF` yazar; eşleşmiş bir cihaz bağlanıp konuşursa (eşleşme olmadan) o da kaydedilir. Pencere
+  adresi `QSettings`'e yazar, adı `bluetoothctl info` Alias'tan gösterir; "Başka cihaz eşleştir" kaydı unutur ve eski
+  bağlantıyı koparır (eşleşme kayıtları kalır). Serif denedi: koparma sonrası Stick 2 tur "bağlanıp 30 sn konuşmadan
+  kopma" döngüsüne girdi, Stick'te açık ayar ekranından Geri ile çıkınca yeniden eşleşti (`JustWorksRepairing =
+  confirm` yolu ilk kez gerçekten çalıştı), MiTVStick kaydedildi, 8 abonelik geldi.
+  - Pencere bu döngüyü (2 kez konuşmadan kopma) görünce "Stick yeniden eşleşmek istiyor" ipucu gösterir.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
-  (1) otomatik cihaz bulma (adres sorulmasın; yayın sırasında bağlanan ilk Xiaomi cihazı); (2) gömülü sade profil
+  (1) ~~otomatik cihaz bulma~~ yapıldı; (2) gömülü sade profil
   (dış dosya gerekmesin; bu Stick'in eski ezberi için tüketici raporu yine 0x003b/0x003c'de); (3) `btmgmt`
   bağımlılığını kaldırma (Ubuntu'da yok; mgmt soketi Python'dan) ve tek dosyalık paket; (4) Windows/Mac için Ubuntu
   canlı USB tarifi; (5) başka cihaz/adaptörlerde deneme (XDA/Reddit), paylaşılabilir teşhis kaydı.

@@ -23,7 +23,6 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QFrame, QGr
 BURASI = Path(__file__).resolve().parent
 YARDIMCI = BURASI / 'bt_hazirla.sh'
 SUNUCU = BURASI / 'bt_sunucu.py'
-VARSAYILAN_STICK = 'B8:C6:AA:71:86:F1'
 VARSAYILAN_PROFIL = str(Path.home() / 'xiaomi-mibox-bt-remote' / 'xiaomi-rc-profile.json')
 KAYIT_DOSYASI = Path.home() / '.cache' / 'bt_kumanda.log'  # ham kayıt (sorun bildirmek için)
 MAC = re.compile(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
@@ -137,7 +136,8 @@ class Pencere(QMainWindow):
         al = QVBoxLayout(self.ayar_kutu)
         al.setContentsMargins(0, 0, 0, 0)
         form = QFormLayout()
-        self.e_stick = QLineEdit(self.ayar.value('stick', VARSAYILAN_STICK))
+        self.e_stick = QLineEdit(self.ayar.value('stick', ''))
+        self.e_stick.setPlaceholderText('boş: ilk eşleşen cihaz')
         self.e_profil = QLineEdit(self.ayar.value('profil', VARSAYILAN_PROFIL))
         sec = QPushButton('…', clicked=self.profil_sec)
         sec.setFixedWidth(36)
@@ -150,6 +150,9 @@ class Pencere(QMainWindow):
         b_geri = QPushButton('Bluetooth\'u normale döndür', clicked=self.normale_don)
         b_geri.setToolTip('Klasik Bluetooth\'u (kulaklık, hoparlör) yeniden açar; Stick kumandası durur')
         al.addWidget(b_geri)
+        b_yeni = QPushButton('Başka cihaz eşleştir', clicked=self.baska_cihaz)
+        b_yeni.setToolTip('Kayıtlı Stick adresini unutur; Bağlan\'dan sonraki 3 dakikada ilk eşleşen cihaz kabul edilir')
+        al.addWidget(b_yeni)
         self.kayit = QPlainTextEdit(readOnly=True)
         self.kayit.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.kayit.setMinimumHeight(150)
@@ -211,7 +214,7 @@ class Pencere(QMainWindow):
     def baglan(self):
         stick = self.e_stick.text().strip().upper()
         profil = Path(os.path.expanduser(self.e_profil.text().strip()))
-        if not MAC.fullmatch(stick):
+        if stick and not MAC.fullmatch(stick):
             return self.hata('Stick adresi geçersiz (örnek: B8:C6:AA:71:86:F1).')
         if not profil.is_file():
             return self.hata(f'Kumanda profili bulunamadı:\n{profil}\n\nAyarlar\'dan xiaomi-rc-profile.json dosyasını seç.')
@@ -278,7 +281,7 @@ class Pencere(QMainWindow):
         self.sunucu.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.sunucu.readyReadStandardOutput.connect(self.sunucu_okundu)
         self.sunucu.finished.connect(self.sunucu_bitti)
-        self.sunucu.start(sys.executable, ['-u', str(SUNUCU), '--hedef', self.ayar.value('stick'),
+        self.sunucu.start(sys.executable, ['-u', str(SUNUCU), '--hedef', self.ayar.value('stick') or '',
                                            '--profil', self.ayar.value('profil')])
         self.b_durdur.setEnabled(True)
 
@@ -293,17 +296,41 @@ class Pencere(QMainWindow):
             if satir.startswith('HAZIR'):
                 # Stick bluetoothd'ye (sunucumuz açılmadan) bağlı kalmışsa koparalım: yeniden bağlanınca bize gelir.
                 stick = self.ayar.value('stick')
-                bilgi = subprocess.run(['bluetoothctl', 'info', stick], capture_output=True, text=True).stdout
+                bilgi = subprocess.run(['bluetoothctl', 'info', stick], capture_output=True,
+                                       text=True).stdout if stick else ''
                 if re.search(r'^\s*Connected: yes', bilgi, re.M):
                     subprocess.run(['bluetoothctl', 'disconnect', stick], capture_output=True, timeout=10)
                     self.yaz('Eski bağlantı koparıldı; Stick yeniden bağlanacak.')
                 self.hazir_dosya.touch()
+            elif satir.startswith('BAGLANIYOR') and not self.bagli and getattr(self, 'yarim', 0) >= 2:
+                pass  # uyarı ekranda kalsın
             elif satir.startswith('BAGLANIYOR') and not self.bagli:
                 self.durum('Bağlanıyor…', SARI, 'Stick bağlandı, şifreli bağlantı kuruluyor.')
             elif satir.startswith('BAGLANDI'):
+                self.yarim = 0
                 self.baglanti_durumu(True)
             elif satir.startswith('KOPTU'):
+                # Bağlanıp hiç konuşmadan kopma: Stick büyük ihtimalle "baştan eşleşme" isteyip ilk paketi kaybetti
+                # (6 Aralık'ta birkaç kez; Realtek çip bağlantıyla aynı anda gelen SMP paketini kaçırıyor).
+                if not self.bagli:
+                    self.yarim = getattr(self, 'yarim', 0) + 1
                 self.baglanti_durumu(False)
+                if self.yarim >= 2:
+                    self.durum('Stick yeniden eşleşmek istiyor', SARI, 'Stick\'te açık bir ayar ekranı varsa Geri ile çık. '
+                               'Olmazsa Ayarlar → Uzaktan kumandalar ve aksesuarlar → Xiaomi RC → Unut, sonra '
+                               'Aksesuar ekle → Xiaomi RC. '
+                               '(Kurulum ekranındaysa kumanda eşleştirme ekranında bekle.)')
+            elif satir.startswith('ESLESME_MODU'):
+                self.durum('Eşleşme modu', SARI, 'Kayıtlı cihaz yok. Stick\'te kurulum ekranındaki kumanda '
+                           'eşleştirme ya da Ayarlar → Uzaktan kumandalar ve aksesuarlar → Aksesuar ekle → Xiaomi RC. '
+                           'İlk eşleşen cihaz kaydedilir.')
+            elif satir.startswith('YENI_HEDEF'):
+                adres = satir.split()[1]
+                self.ayar.setValue('stick', adres)
+                self.e_stick.setText(adres)
+                ad = re.search(r'^\s*Alias: (.+)$', subprocess.run(['bluetoothctl', 'info', adres],
+                               capture_output=True, text=True).stdout, re.M)
+                self.yaz(f'Yeni cihaz kaydedildi: {adres}' + (f' ({ad.group(1)})' if ad else ''))
             elif satir.startswith('BLUEZ_YENIDEN'):
                 self.yenile_bekliyor = True
             elif satir.startswith('ESLESME onaylandı'):
@@ -346,6 +373,20 @@ class Pencere(QMainWindow):
                 self.sunucu.terminate()
                 if not self.sunucu.waitForFinished(2000):
                     self.sunucu.kill()
+
+    def baska_cihaz(self):
+        cevap = QMessageBox.question(self, 'BT Kumanda', 'Kayıtlı cihaz unutulsun mu?\nSonra Bağlan\'a bas; 3 dakika '
+                                     'içinde ilk eşleşen cihaz yeni Stick olarak kaydedilir.')
+        if cevap != QMessageBox.StandardButton.Yes:
+            return
+        self.durdur()
+        eski = self.ayar.value('stick')
+        if eski:  # açık kalan bağlantı yeni sunucuya geçmez; koparalım (eşleşme kaydı Stick'te ve bilgisayarda kalır)
+            subprocess.run(['bluetoothctl', 'disconnect', eski], capture_output=True, timeout=10)
+        self.ayar.setValue('stick', '')
+        self.e_stick.setText('')
+        self.yaz('Kayıtlı cihaz unutuldu; eşleşme modu.')
+        self.durum('Eşleşme modu', SARI, 'Bağlan\'a bas, sonra Stick\'te kumanda eşleştirmeyi başlat.')
 
     def normale_don(self):
         self.durdur()
