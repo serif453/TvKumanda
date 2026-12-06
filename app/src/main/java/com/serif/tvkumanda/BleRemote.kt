@@ -61,7 +61,7 @@ object BleRemote {
     var pairingUntil by mutableStateOf(0L); private set
 
     /** Denenecek adlar: Google'ın kumanda hizmeti "Xiaomi RC" arar; kumandanın kısa yayın adı "MI RC". */
-    val PAIR_NAMES = listOf("Xiaomi RC", "MI RC")
+    val PAIR_NAMES = listOf("MI RC", "Xiaomi RC")
     private const val PAIR_WINDOW_MS = 120_000L
     private const val NAME_SLOT_MS = 15_000L
     private const val RECONNECT_MS = 60_000L
@@ -72,8 +72,9 @@ object BleRemote {
     private val SERVICE_BAS = uuid16(0x180F)
     private val CCCD = uuid16(0x2902)
     private val REPORT_REF = uuid16(0x2908)
-    /** Kumandanın yayınındaki üretici alanı ("FF 00 00"): kimlik 0x0100, boş içerik. */
-    private const val MI_MANUFACTURER = 0x0100
+    /** Kumandanın normal yayınındaki üretici alanı "FF 00 00" (kimlik 0x0000, boş içerik).
+     *  "FF 00 01" (0x0100) güç tuşunun uyandırma sinyalidir; v0.180'de yanlışlıkla o gönderiliyordu. */
+    private const val MI_MANUFACTURER = 0x0000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var app: Context? = null
@@ -346,6 +347,8 @@ object BleRemote {
 
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             scope.launch {
+                val st = if (newState == BluetoothProfile.STATE_CONNECTED) "bağlandı" else if (newState == BluetoothProfile.STATE_DISCONNECTED) "ayrıldı" else "durum $newState"
+                if (phase != Phase.OFF) DiagLog.log("BT kumanda: cihaz $st: ${label(device)} (durum kodu $status)")
                 if (newState == BluetoothProfile.STATE_DISCONNECTED && device.address == host?.address) {
                     host = null; hostName = null
                     if (phase == Phase.CONNECTED) {
@@ -402,13 +405,41 @@ object BleRemote {
             override fun onReceive(c: Context, i: Intent) {
                 @Suppress("DEPRECATION")
                 val d = i.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE) ?: return
+                if (i.action == BluetoothDevice.ACTION_PAIRING_REQUEST) {
+                    val v = i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
+                    DiagLog.log("BT kumanda: eşleşme isteği: ${label(d)}, tür ${pairingVariant(v)}")
+                    return
+                }
                 val st = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                if (phase != Phase.OFF) DiagLog.log("BT kumanda: eşleşme durumu ${label(d)}: ${bondText(st)}")
                 if (st == BluetoothDevice.BOND_BONDED && (d.address == host?.address || phase == Phase.PAIRING)) {
                     DiagLog.log("BT kumanda: eşleşme tamam")
                     onBonded(d)
                 }
             }
-        }, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+        }, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_PAIRING_REQUEST) },
+            ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    /** Kayıt için cihaz: adı + adresin son iki baytı (tam adres kayda yazılmaz). */
+    private fun label(d: BluetoothDevice): String {
+        val n = runCatching { d.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: "adsız"
+        return "$n (…${d.address.takeLast(5)})"
+    }
+
+    private fun bondText(st: Int) = when (st) {
+        BluetoothDevice.BOND_BONDED -> "eşleşti"
+        BluetoothDevice.BOND_BONDING -> "eşleşiyor"
+        BluetoothDevice.BOND_NONE -> "eşleşmedi / bırakıldı"
+        else -> st.toString()
+    }
+
+    private fun pairingVariant(v: Int) = when (v) {
+        BluetoothDevice.PAIRING_VARIANT_PIN -> "PIN"
+        BluetoothDevice.PAIRING_VARIANT_PASSKEY_CONFIRMATION -> "kod onayı (iki tarafta onay)"
+        2 -> "kod girişi"
+        3 -> "onay (kodsuz)"
+        else -> "$v"
     }
 
     // ---------------- Yayın ----------------
@@ -423,24 +454,24 @@ object BleRemote {
             .setConnectable(true)
             .setTimeout(0)
             .build()
+        // Ana sinyalde "kumandayım" (HID) + üretici alanı; ad, TV sorunca verilen tarama yanıtında
         val data = AdvertiseData.Builder()
-            .setIncludeDeviceName(withName)
+            .setIncludeDeviceName(false)
             .addServiceUuid(ParcelUuid(SERVICE_HID))
             .addManufacturerData(MI_MANUFACTURER, ByteArray(0))
             .build()
+        val resp = AdvertiseData.Builder().setIncludeDeviceName(withName).build()
         val cb = object : AdvertiseCallback() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
+                DiagLog.log("BT kumanda: yayın başladı (ad: ${if (withName) runCatching { a.name }.getOrNull() else "yok"})")
+            }
             override fun onStartFailure(errorCode: Int) {
                 DiagLog.log("BT kumanda: yayın başlamadı ($errorCode)")
-                if (errorCode == ADVERTISE_FAILED_DATA_TOO_LARGE && withName) {
-                    // Ad sığmadıysa tarama yanıtına konur
-                    val small = AdvertiseData.Builder().addServiceUuid(ParcelUuid(SERVICE_HID)).build()
-                    val resp = AdvertiseData.Builder().setIncludeDeviceName(true).build()
-                    runCatching { adv.startAdvertising(settings, small, resp, this) }
-                } else scope.launch { status = "Bluetooth yayını başlamadı (hata $errorCode)." }
+                scope.launch { status = "Bluetooth yayını başlamadı (hata $errorCode)." }
             }
         }
         advertising = cb
-        runCatching { adv.startAdvertising(settings, data, cb) }
+        runCatching { adv.startAdvertising(settings, data, resp, cb) }
             .onFailure { DiagLog.log("BT kumanda: yayın hatası ${it.javaClass.simpleName}") }
     }
 
@@ -463,6 +494,7 @@ object BleRemote {
         runCatching { a.setName(name) }
         // Ad değişimi birkaç yüz ms sürebilir; yayın yeni adla başlasın
         repeat(15) { if (runCatching { a.name }.getOrNull() == name) return; delay(100) }
+        DiagLog.log("BT kumanda: telefonun adı değişmedi (şu an: ${runCatching { a.name }.getOrNull()})")
     }
 
     private fun restoreName() {

@@ -14,8 +14,9 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
   (`BluetoothHidDevice`; bazı üreticiler kapatıyor) bağlı değil, yalnızca BLE yayın + GATT sunucu ister.
 - `HidKeys.kt` (saf, `HidKeysTest`): rapor 1 tüketici tuşları (Home 0x223, Geri 0x224, Menü 0x40, ses, oynat),
   rapor 2 klavye (yön tuşları 0x4F–0x52, Enter = OK, yazma). ABD klavye düzeni; Türkçe harfler yazılamaz, arayüz uyarır.
-- Eşleşme: 2 dk boyunca 15 sn'de bir sırayla "Xiaomi RC" ve "MI RC" adıyla, bağlanabilir yayın (HID UUID +
-  üretici alanı 0x0100 boş). Ad, telefonun Bluetooth adı değiştirilerek verilir (normal uygulama başka yol bulamaz);
+- Eşleşme: 2 dk boyunca 15 sn'de bir sırayla "MI RC" ve "Xiaomi RC" adıyla, bağlanabilir yayın. Ana sinyal: HID UUID +
+  üretici alanı `FF 00 00` (kimlik 0x0000, boş); ad tarama yanıtında (v0.181). v0.180'de yanlışlıkla `FF 00 01`
+  (güç tuşunun uyandırma sinyali) ve ad ana sinyaldeydi. Ad, telefonun Bluetooth adı değiştirilerek verilir (normal uygulama başka yol bulamaz);
   kullanıcının adı `bt_remote` tercihlerinde saklanır, eşleşme bitince / durdurulunca / bağlantıdan 30 sn sonra /
   uygulama açılışında (`MainActivity.onCreate`) geri konur.
 - Bağlanan cihaz, Rapor haritasını okuyunca ya da rapor bildirimini açınca "sahip" sayılır (saat gibi başka BLE
@@ -33,6 +34,17 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
   (MDSHRIRAM/mi-tv-remote notları). Bu yüzden yayın birebir değil, en yakını.
 - Bu projelerin hiçbirinde lisans yok: kod alınmadı, yalnızca protokol bilgisi kullanıldı.
 - Kumandasız (Aksesuar ekle menüsü olmadan) kendiliğinden eşleşmeyi doğrulayan kaynak bulunamadı: ilk deneme bizimki.
+
+## Denemeler (6 Aralık 2026, Serif: Honor BKQ-AN10, Android 17)
+- v0.180 Mi Stick: hiçbir bağlanma denemesi gelmedi (kayıtta yalnızca "eşleşme başladı / kapatıldı").
+- v0.180 Philips: "Aksesuar ekle" listesinde telefon görünüyor (yayın ve ad çalışıyor).
+- MDSHRIRAM/mi-tv-remote (yayın `FF 00 00`, ad tarama yanıtında "MI RC"): Philips ve Mi Stick kodlu eşleşme ekranı
+  açıyor. Telefondan başlatılan klasik eşleşmede (v1.3.0 "Find your TV") Stick listede "MiTVStick" olarak görünüyor,
+  ama Stick'te "Eşleştir" onayı gerekiyor → kumanda yok → telefonda "PIN veya anahtar kodu yanlış".
+- Neden: eşleşme türü cihazların "ekran/tuş var mı" (IO yeteneği) cevabına göre seçilir; telefon "ekranım var" der,
+  normal uygulama bunu değiştiremez. Gerçek kumanda "yok" der → Stick sormadan eşleşir. Google kumanda hizmetinin
+  kendi tanıdığı adlarda onayı kendisinin verip vermediği bilinmiyor; v0.181 bunu dener ve kayda eşleşme türünü yazar.
+- Stick'te HDMI-CEC kapalı (Philips'te EasyLink açık, Stick ARC girişinde) → Philips kumandası Stick'e ulaşmıyor.
 
 ## Denenecekler / sonra
 - Serif'in Honor telefonu + Mi TV Stick'te ilk deneme (v0.180). Olmazsa: teşhis kaydına bak ("BT kumanda:" satırları).
