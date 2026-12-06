@@ -119,7 +119,7 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
   pencere. Linux bilgisayar gerçek bir Xiaomi RC gibi görünür; kumandası hiç olmayan Mi TV Stick kurulum
   sihirbazında onu kendisi bulup sormadan eşleşir. Yön tuşları, OK, Geri, Ana ekran, Güç, Menü ve ses tuşları ekrandan
   ya da klavyeden gider; bilgisayar yeniden başlasa ya da uykudan uyansa da Stick kendiliğinden yeniden bağlanır.
-  Stick adresi gerekmez (ilk eşleşen cihaz kaydedilir), kumanda profili gömülü gelir. Tek dosya (`bt-kumanda.py`), kurulum yok; Windows'ta Ubuntu canlı USB ile; yazı
+  Stick adresi gerekmez (ilk eşleşen cihaz kaydedilir), kumanda profili gömülü gelir. Tek satırla kurulur (`wget -qO- …/kur.sh | bash`); Windows'ta Ubuntu canlı USB ile; yazı
   yazılamaz. Ayrıntı: [bilgisayar/README.md](bilgisayar/README.md)
 
 ### Kısayollar

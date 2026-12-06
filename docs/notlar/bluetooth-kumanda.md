@@ -182,6 +182,12 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   (eski QSettings'ten devralınır). "Uygulama menüsüne ekle" `.desktop` yazar. Tablolar eski sunucuyla birebir aynı
   (gömülü ve Xiaomi profili); Serif denedi: Bağlan, oklar, normale döndür (ssp), Bağlan. Eski üç dosya silindi.
   README'de indirme linki (raw.githubusercontent) ve Ubuntu canlı USB tarifi (denenmedi).
+- **Tek satırlık kurulum (20:10, yapıldı):** `bilgisayar/kur.sh` (`wget -qO- …/kur.sh | bash`; Ubuntu'da curl
+  varsayılan yok). Programı `~/.local/share/tvkumanda/` altına indirir, `bt-kumanda.py denetle` ile eksikleri (dbus,
+  gi, GTK 3, pkexec, bluez) ve dağıtıma göre komutu alır, onay sorup kurar, `bt-kumanda.py menu` ile menüye ve
+  `~/.local/bin/bt-kumanda`'ya ekler, açar. `--kaldir`. `| bash` ile stdin betiğin kendisi olduğu için sorular ve
+  paket yöneticisi `/dev/tty`'den beslenir (açılamazsa /dev/null). Geçici ev klasöründe ve sahte eksik paketle
+  denendi; gerçek bir dağıtımda (özellikle Ubuntu canlı USB) henüz denenmedi.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`

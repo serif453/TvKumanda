@@ -8,7 +8,28 @@ sonra asıl iş TV Kumanda uygulamasına geçer.
 > Deneysel. Yalnızca Serif'in bilgisayarında (CachyOS, KDE, BlueZ 5.88, Realtek 0bda:c123) ve bir Mi TV Stick'te
 > denendi. Başka cihaz ya da bilgisayarda denediysen sonucunu bildirmen çok işe yarar.
 
-## İndir ve çalıştır (Linux)
+## Kurulum (Linux): tek satır
+
+Terminali aç, şunu yapıştır:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/serif453/TvKumanda/main/bilgisayar/kur.sh | bash
+```
+
+Betik ([kur.sh](kur.sh)) programı `~/.local/share/tvkumanda/` altına indirir, eksik paketleri (önce sorarak,
+`sudo` ile) kurar, uygulama menüsüne ve `bt-kumanda` komutuna ekler, programı açar. Kaldırmak için:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/serif453/TvKumanda/main/bilgisayar/kur.sh | bash -s -- --kaldir
+```
+
+İnternetten gelen betiği çalıştırmadan önce okumak istersen önce indirip bak: `wget …/kur.sh`, sonra `bash kur.sh`.
+
+Program açılınca: **Bağlan** → kendi oturum şifren sorulur. Stick'te kumanda eşleştirme ekranı açıksa birkaç
+saniyede eşleşir ve durum yeşil "Bağlı — tuşlar gidiyor" olur. Kurulu bir Stick'te: Ayarlar → Uzaktan kumandalar ve
+aksesuarlar → Aksesuar ekle → **Xiaomi RC**.
+
+## Elle (kurmadan) çalıştırma
 
 1. Dosyayı indir: [bt-kumanda.py](https://raw.githubusercontent.com/serif453/TvKumanda/main/bilgisayar/bt-kumanda.py)
    (sayfa açılırsa sağ tık → Farklı kaydet).
@@ -31,7 +52,7 @@ Gerekenler (masaüstü dağıtımlarında genelde hazır): Python 3, python-gobj
 1. Başka bir bilgisayarda [Ubuntu Desktop](https://ubuntu.com/download/desktop) indir, boş bir USB belleğe yaz
    (Windows'ta [Rufus](https://rufus.ie) ile). USB'deki her şey silinir.
 2. Bilgisayarı USB'den aç (açılışta F12 / F10 / Esc ile önyükleme menüsü), **Ubuntu'yu dene**. Windows'a dokunulmaz.
-3. Ubuntu'da Firefox ile `bt-kumanda.py`'yi indir, terminalde `python3 ~/Downloads/bt-kumanda.py`.
+3. Ubuntu'da terminali aç (Ctrl+Alt+T), yukarıdaki tek satırlık kurulum komutunu yapıştır.
 4. **Bağlan** (canlı USB'de şifre yok; sorulursa boş bırakıp Enter). Stick eşleşir, kurulumu yap, Wi-Fi'a bağla.
 5. Bilgisayarı kapat, USB'yi çıkar. Canlı USB'de hiçbir şey kalıcı değil; gerek de yok.
 

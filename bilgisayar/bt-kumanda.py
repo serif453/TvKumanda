@@ -5,12 +5,16 @@ Tek dosya, kurulum yok:  python3 bt-kumanda.py
 Gerekenler (masaüstü dağıtımlarında genelde hazır): Python 3, python-gobject + GTK 3, python-dbus, BlueZ, pkexec.
 Eksik varsa program kurulum komutunu yazar.
 
-Modlar (pencere kendisi çağırır):
+Kolay kurulum (indirir, eksik paketleri kurar, menüye ekler, açar):
+  wget -qO- https://raw.githubusercontent.com/serif453/TvKumanda/main/bilgisayar/kur.sh | bash
+
+Modlar (pencere kendisi çağırır; denetle ve menu kur.sh içindir):
   bt-kumanda.py                       pencere (GTK 3)
   bt-kumanda.py sunucu [--hedef ADRES] [--profil JSON | --xiaomi-kimlik] [--tablo]
                                       kendi GATT (ATT) sunucumuz; root gerekmez
   bt-kumanda.py hazirla baglan <hazır-dosyası> [eslesme] | geri | bilgi
                                       Bluetooth ayarı ve eşleşme yayını; pkexec ile root (bilgi root istemez)
+  bt-kumanda.py denetle | menu        eksik paketler ve kurulum komutu | uygulama menüsüne ekle
 
 Nasıl çalışıyor ve neden: docs/notlar/bluetooth-kumanda.md (TV Kumanda deposu). Kısaca: Stick tuş raporuna yalnızca
 ilk eşleşmede abone olur, sonra her bağlantıda abonelik kutusunu (CCCD) okuyup "açık" bekler; BlueZ'in kendi GATT
@@ -1208,10 +1212,7 @@ class Pencere:
 
     def menuye_ekle(self):
         try:
-            MASAUSTU_DOSYASI.parent.mkdir(parents=True, exist_ok=True)
-            MASAUSTU_DOSYASI.write_text(
-                '[Desktop Entry]\nType=Application\nName=BT Kumanda\nComment=Mi TV Stick için Bluetooth kumanda\n'
-                f'Exec={sys.executable} "{BU_DOSYA}"\nIcon=input-gaming\nTerminal=false\nCategories=Utility;\n')
+            menu_dosyasi_yaz()
             self.yaz(f'Uygulama menüsüne eklendi: {MASAUSTU_DOSYASI}')
         except OSError as e:
             self.hata(f'Menüye eklenemedi: {e}')
@@ -1229,6 +1230,13 @@ class Pencere:
 # =====================================================================================================================
 # EKSİK PAKET DENETİMİ ve GİRİŞ
 # =====================================================================================================================
+def menu_dosyasi_yaz():
+    MASAUSTU_DOSYASI.parent.mkdir(parents=True, exist_ok=True)
+    MASAUSTU_DOSYASI.write_text(
+        '[Desktop Entry]\nType=Application\nName=BT Kumanda\nComment=Mi TV Stick için Bluetooth kumanda\n'
+        f'Exec={sys.executable} "{BU_DOSYA}"\nIcon=input-gaming\nTerminal=false\nCategories=Utility;\n')
+
+
 def dagitim():
     try:
         bilgi = dict(l.split('=', 1) for l in Path('/etc/os-release').read_text().splitlines() if '=' in l)
@@ -1238,11 +1246,16 @@ def dagitim():
 
 
 def eksikler(pencere=True):
+    import shutil
     eksik = []
     if dbus is None:
         eksik.append('dbus')
     if GLib is None:
-        eksik.append('gi')
+        eksik += ['gi', 'gtk'] if pencere else ['gi']
+    if pencere and not shutil.which('pkexec'):
+        eksik.append('pkexec')
+    if pencere and not shutil.which('bluetoothctl'):
+        eksik.append('bluez')
     if pencere and GLib is not None:
         try:
             gi.require_version('Gtk', '3.0')
@@ -1255,10 +1268,13 @@ def eksikler(pencere=True):
 def kurulum_komutu(eksik):
     d = dagitim()
     paketler = {
-        'apt': {'dbus': 'python3-dbus', 'gi': 'python3-gi', 'gtk': 'gir1.2-gtk-3.0'},
-        'dnf': {'dbus': 'python3-dbus', 'gi': 'python3-gobject', 'gtk': 'gtk3'},
-        'pacman': {'dbus': 'python-dbus', 'gi': 'python-gobject', 'gtk': 'gtk3'},
-        'zypper': {'dbus': 'python3-dbus-python', 'gi': 'python3-gobject', 'gtk': 'typelib-1_0-Gtk-3_0'},
+        'apt': {'dbus': 'python3-dbus', 'gi': 'python3-gi', 'gtk': 'gir1.2-gtk-3.0', 'pkexec': 'pkexec',
+                'bluez': 'bluez'},
+        'dnf': {'dbus': 'python3-dbus', 'gi': 'python3-gobject', 'gtk': 'gtk3', 'pkexec': 'polkit', 'bluez': 'bluez'},
+        'pacman': {'dbus': 'python-dbus', 'gi': 'python-gobject', 'gtk': 'gtk3', 'pkexec': 'polkit',
+                   'bluez': 'bluez bluez-utils'},
+        'zypper': {'dbus': 'python3-dbus-python', 'gi': 'python3-gobject', 'gtk': 'typelib-1_0-Gtk-3_0',
+                   'pkexec': 'polkit', 'bluez': 'bluez'},
     }
     if any(x in d for x in ('debian', 'ubuntu', 'mint', 'pop')):
         y, onek = 'apt', 'sudo apt install'
@@ -1300,6 +1316,15 @@ def main():
         return sunucu_main(arg[1:])
     if arg[:1] == ['hazirla']:
         return hazirla_main(arg[1:])
+    if arg[:1] == ['denetle']:        # kur.sh kullanır: eksikler ve kurulum komutu
+        eksik = eksikler(pencere=True)
+        print('EKSIK: ' + ' '.join(eksik))
+        print('KOMUT: ' + (kurulum_komutu(eksik) or '') if eksik else 'KOMUT:')
+        return 1 if eksik else 0
+    if arg[:1] == ['menu']:
+        menu_dosyasi_yaz()
+        print(MASAUSTU_DOSYASI)
+        return 0
     if arg[:1] in (['-h'], ['--help']):
         print(__doc__)
         return 0
