@@ -189,6 +189,14 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   paket yöneticisi `/dev/tty`'den beslenir (açılamazsa /dev/null). Geçici ev klasöründe ve sahte eksik paketle
   denendi; Serif'in bilgisayarında gerçek tek satırla (GitHub'dan) kuruldu, açıldı, Stick bağlandı (20:09). Ubuntu
   canlı USB'de ve eksik paketli gerçek bir dağıtımda henüz denenmedi.
+- **Komple kaldırıp yeniden kurma (20:21, Serif denedi):** GitHub'dan `--kaldir`, ayarlar/kayıt/bilgisayardaki eşleşme
+  silindi, `main.conf` sabahki yedeğe döndü (DeviceID ve JustWorksRepairing satırları gitti), Stick'te Xiaomi RC
+  unutuldu; tek satırla kuruldu → Bağlan: `main.conf` yeniden yazıldı, eşleşme modu, yayın; ilk denemede Stick 30 sn
+  sessiz kalıp koptu (kayıp eşleşme paketi), Aksesuar ekle'ye girince (animasyon açıldı) eşleşti, MiTVStick kaydedildi,
+  tuşlar gitti. `DeviceID = false` gerekmiyor (cihaz bilgisini kendi sunucumuz veriyor).
+- **Sessiz bağlantı süresi (20:25):** sunucu, Stick bağlanıp 6 sn içinde hiç konuşmazsa (`SESSIZ`) bağlantıyı bırakır;
+  Stick 30 sn SMP zaman aşımını beklemeden yeniden dener. Normal bağlanmada Stick ilk saniyede konuşuyor (bugünkü
+  tüm kayıtlar). Kayıp paket durumunda işe yarayıp yaramadığı henüz görülmedi.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`

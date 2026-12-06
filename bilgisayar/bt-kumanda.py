@@ -233,6 +233,16 @@ class Baglanti:
         self.s, self.sock, self.adres, self.mtu = sunucu, sock, adres, 23
         self.hazir = False   # Stick ilk isteğini gönderdi mi (bağlantı şifreli ve konuşuyor)
         self.izle = GLib.io_add_watch(sock.fileno(), GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.okundu)
+        # Sessiz bağlantı: Stick eşleşme isteğini bağlantıyla aynı anda atıyor, bazı çipler (Serif'in Realtek'i) o
+        # ilk paketi kaçırıyor; Stick de 30 sn cevap bekliyor. Normalde Stick ilk saniyede konuşur; 6 sn sessizse
+        # bağlantıyı bırakıp Stick'in hemen yeniden denemesini sağlıyoruz (kayıp rastgele, ikinci deneme genelde tutar).
+        GLib.timeout_add_seconds(6, self.sessiz_mi)
+
+    def sessiz_mi(self):
+        if not self.hazir and self.s.baglanti is self:
+            yaz('SESSIZ 6 sn konuşmadı, bağlantı bırakılıyor (Stick yeniden dener)')
+            self.s.koptu(self)
+        return False
 
     def kapat(self):
         GLib.source_remove(self.izle)
