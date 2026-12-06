@@ -93,3 +93,42 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
 - Serif'in Honor telefonu + Mi TV Stick'te ilk deneme (v0.180). Olmazsa: teşhis kaydına bak ("BT kumanda:" satırları).
 - Olmazsa sıradaki fikirler: eşleşmeyi telefondan başlatmak (Stick'i tarayıp `createBond`), klasik HID
   (`BluetoothHidDevice`) yedeği, fare (imleç) raporu.
+
+## Devam planı (6 Aralık öğlen; Serif başka hesaptan devam edecek)
+
+**Durum (06:30):** Mi TV Stick ülke seçim ekranında (kurulum sihirbazı). Kumandası yok, Wi-Fi/ADB yok. Yedek XMRM-006
+kumandalar ~8 Aralık'ta geliyor. Serif'in bilgisayarı: CachyOS + KDE, **varsayılan kabuk fish** (bash komutları için
+önce `bash` yazdır; çok satırlı blokları ve `for`/`$( )` içerenleri hep bash'te çalıştır). Adaptör hci0, genel adres
+50:C2:E8:CA:E8:6A. Stick: `B8:C6:AA:71:86:F1` (MiTVStick, klasik + BLE aynı adres). Proje klasörü:
+`~/xiaomi-mibox-bt-remote` (szakalkp-cyber/xiaomi-mibox-bt-remote; `pilot.py`'de tuş kontrolü `if False:` olarak
+yamalı). Serif'e geri alma komutları verildi (bredr on, `fix_bluez_pnp.py --restore`, yeniden başlatma); uyguladı mı
+sorulmalı.
+
+**Amaç:** Bilgisayarı sabit, tutarlı bir "Xiaomi RC" gibi göstermek (yedek kumandaların yaptığı gibi) ve tuşların
+gerçekten Stick'e gitmesini sağlamak. Telefonla mümkün değil (sınırlı-keşfedilebilir bayrak ve NoInputNoOutput yok).
+
+**Temiz emülasyon tarifi (sırayla, hiçbir adımda emülatörü yeniden başlatma):**
+1. Kimlik numarası: `cd ~/xiaomi-mibox-bt-remote && sudo python3 fix_bluez_pnp.py --apply` (BlueZ'in kendi DIS'i kapanır).
+2. Sade profil: `xiaomi-rc-profile.json`'dan ATVV (`ab5e0001-…`), Telink OTA (`00010203-…1912`) ve `0000a00a` servislerini
+   çıkar (yedekleyip), yalnızca 180A / 180F / 1812 kalsın. Örnek:
+   `python3 -c "import json;p='xiaomi-rc-profile.json';d=json.load(open(p));open(p+'.yedek','w').write(json.dumps(d));d['services']=[s for s in d['services'] if s['uuid'][4:8] in ('1800','1801','180a','180f','1812')];json.dump(d,open(p,'w'),indent=2)"`
+3. Stick'i uyandır ve hafızasını temizle: Stick'in fişini çekip tak. Bilgisayarı eski kimliğe getir
+   (`btmgmt power off; bredr off; static-addr C0:4B:31:5A:7E:21; power on`), emülatörü aç, `btmgmt add-adv -c -l -d
+   03ff000006084d4920524303021218040d040500020a00 -s 0a095869616f6d69205243 1`. Stick eski kayıtla bağlanmaya
+   çalışıp anahtar tutmayınca kaydı silmeli (kopup bağlanma). Sonra `btmgmt rm-adv 1`, emülatörü kapat.
+4. Yeni ve kalıcı kimlik: `btmgmt power off; static-addr C0:4B:31:5A:7E:30; power on` (bredr kapalı kalır).
+   `bluetoothctl remove B8:C6:AA:71:86:F1`.
+5. **Önce** emülatör: `python3 xiaomi_rc.py --target B8:C6:AA:71:86:F1` (GOTOWE → bir daha dokunma).
+6. **Sonra** eşleşme yayını: `sudo btmgmt add-adv -c -l -d 03ff000006084d4920524303021218040d040500020a00 -s
+   0a095869616f6d69205243 1` + aynı anda btmon kaydı (`sudo btmon -w /tmp/x.snoop`). `Bonded: True` sonrası
+   `sudo btmgmt rm-adv 1`. 30-60 sn bekle → emülatörde `status` / `down`.
+7. Olmazsa btmon kaydında bak: `Write Request` (CCCD), `Write Command`, `Error Response`, `Disconnect … Reason`;
+   ATT trafiğinin yönü (Stick → bilgisayar HID keşfi yapıyor mu). `btmon -r /tmp/x.snoop > ~/x.txt`.
+
+**Kumanda gelince:** Gerçek kumandanın Stick'e eşleşmesini btmon ile kaydet (bilgisayar yalnızca dinler), bizim
+kayıtla karşılaştır. Stick Wi-Fi'a bağlanınca ADB açılır; yazarın yaptığı gibi HID profil bağlantısı ADB ile de denenebilir.
+
+**Bilinen tuzaklar:** btmon çıktısı `>` ile dosyaya yönlendirilince Ctrl+C'de boş kalır → `-w` kullan. Ham HCI ile
+rastgele adres verince SMP "Confirm value failed" → yayını `btmgmt add-adv` ile yap. Emülatörün `status`'u cihaz
+silinip yeniden eklenince bağlantıyı kaçırır (yeniden başlatınca düzelir ama Android'in HID bağlantısını bozar).
+`mi_esles.py` (ham HCI sürümü): `docs/notlar/bluetooth-kumanda-araclar/mi_esles.py`.
