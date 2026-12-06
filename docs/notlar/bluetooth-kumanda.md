@@ -67,7 +67,13 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
     Rol: bilgisayar Peripheral (doğru). Program arada birkaç kez yeniden başlatıldı; temiz yeniden eşleşme denemesinde
     (bilgisayarda bond silindi) Stick eski bağıyla bağlandı, yeni eşleşme olmadı. Sonraki fikirler: Stick'te bond
     silinmeden temiz eşleşme mümkün değil; gerçek kumanda gelince btmon ile gerçek eşleşme + HID kurulumu kaydedilip
-    karşılaştırılacak (Stick'in HID'i neden açmadığı). Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
+    karşılaştırılacak (Stick'in HID'i neden açmadığı).
+  - Yeni kimlik denemesi (06:00): `fix_bluez_pnp.py --apply` (BlueZ'in kendi DIS'i kapalı), `btmgmt bredr off` +
+    `static-addr C0:4B:31:5A:7E:21` (yalnızca BLE, yeni kimlik). Ham HCI ile rastgele adres verince SMP "Confirm value
+    failed" (kernel adresi bilmiyor). `btmgmt add-adv -c -l -d 03ff000006084d4920524303021218040d040500020a00
+    -s 0a095869616f6d69205243 1` ile (kernel yönetir, `-l` sınırlı keşfedilebilir bayrağı) eşleşme tamamlandı
+    (`Bonded: True`), ama Stick sonra kopup bağlanmayı sürdürdü, tuşlar yine gitmedi. Devam: btmon ile eşleşme sonrası
+    Stick'in GATT trafiği (HID keşfi / CCCD yazımı var mı) ve gerçek kumandanın kaydıyla karşılaştırma. Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
 - Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
 
 ## Denenecekler / sonra
