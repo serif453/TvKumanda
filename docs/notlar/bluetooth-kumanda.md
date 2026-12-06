@@ -200,6 +200,20 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
 - **Tek satırla güncelleme (20:25, Serif denedi):** pencere "normale döndür" ile kapatıldı, tek satır yeniden
   çalıştırıldı (dosya üstüne yazıldı, ayarlar kaldı), Bağlan: Stick kendiliğinden yeniden eşleşti (bluetoothd
   `JustWorksRepairing = confirm` ile ajana sordu, sunucu onayladı), Stick'te bir şey yapmadan tuşlar gitti.
+- **FABRİKA AYARI TESTİ GEÇTİ (22:31, Serif):** bilgisayarda her şey silindi (program, ayarlar, eşleşme, `main.conf`
+  yedeğe döndü), Stick TV Kumanda ile fabrika ayarlarına alındı. Stick açılınca HDMI-CEC Philips'i kapattı (fabrika
+  ayarında Stick'te CEC açık geliyor; kumandasız kalınca TV kumandası da işe yarayabilir). Kurulum sihirbazının
+  kumanda eşleştirme animasyonu açıkken tek satırla kurulan programda Bağlan: 3 deneme boşa gitti, 4.'de
+  (22:31:35) eşleşti, MiTVStick kaydedildi, tuşlar gitti; Serif Stick'in kurulumunu (dil, Wi-Fi, hesap) ve ADB'yi
+  bu programla tamamladı. Kayıt: `/tmp/bt_fabrika.snoop` (yeniden başlatınca gider).
+  - **Neden birkaç deneme:** Stick eşleşme isteğini (SMP Pairing Request) bağlantıyla neredeyse aynı anda atıyor;
+    Realtek çip "LE Connection Complete" olayını ve ACL paketini USB'nin farklı uç noktalarından iletiyor, paket
+    bazen önce varıyor → çekirdek `ACL packet for unknown connection handle 24` deyip atıyor (3 kez görüldü),
+    Stick 30 sn SMP zaman aşımı bekliyor. Kayıtta her başarısız denemede "Pairing Request" satırı "Connection
+    Complete"ten önce. Bizim kodla düzeltilemez (çekirdek/çip sırası); yalnızca deneme sıklığı artırılabilir.
+  - 6 sn'de soketi bırakmak işe yaramadı (bekleyen SMP bağlantıyı 30 sn tutuyor). Düzeltme (22:32): sessiz
+    bağlantıda sunucu `Device1.Disconnect` ile bağlantıyı gerçekten koparıyor; Stick yeniden dener. Henüz bir kayıp
+    paket durumunda görülmedi.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`

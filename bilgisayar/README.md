@@ -95,6 +95,29 @@ Tek dosya, üç mod (pencere diğer ikisini kendisi çağırır):
 
 Ayrıntılı geçmiş ve nedenler: [docs/notlar/bluetooth-kumanda.md](../docs/notlar/bluetooth-kumanda.md).
 
+## Denenen cihazlar
+
+| TV kutusu | Bilgisayar | Bluetooth çipi | Sistem | Sonuç | Tarih |
+|---|---|---|---|---|---|
+| Xiaomi Mi TV Stick (MiTVStick) | Lenovo ThinkPad E14 Gen 3 | Realtek RTL8822CE (Bluetooth 5.1, USB 0bda:c123) | CachyOS, KDE Plasma 6.8, çekirdek 7.3, BlueZ 5.88 | ✓ Fabrika ayarlarındaki Stick kurulum sihirbazından eşleşti, kurulum bu programla tamamlandı. İlk eşleşme birkaç deneme sürebiliyor (aşağıda). | 6 Aralık 2026 |
+
+**Bilinen durum (Realtek çip):** Stick eşleşme isteğini bağlantıyla neredeyse aynı anda gönderiyor; bu çip bazen
+o ilk paketi Linux'a "bağlantı kuruldu" haberinden önce iletiyor ve Linux paketi atıyor. Stick birkaç saniye sonra
+yeniden dener; birkaç denemede tutuyor (bir kez 4. denemede). Başka çiplerde (ör. Intel) farklı olabilir.
+
+## Sonucunu bildir
+
+Başka bir TV kutusunda (Mi TV Stick 4K, Mi Box S, Mi Box 4…) ya da başka bir bilgisayarda denediysen, çalışsa da
+çalışmasa da, bir [issue aç](https://github.com/serif453/TvKumanda/issues/new) ve şunları yaz:
+
+- TV kutusunun modeli (ve biliyorsan Android sürümü)
+- Bilgisayarın modeli ve dağıtım (ör. Ubuntu 24.04)
+- Bluetooth çipi: terminalde `lsusb | grep -i bluetooth` ya da `lspci | grep -i network` çıktısı
+- Ne oldu (eşleşti mi, kaçıncı denemede, tuşlar gitti mi)
+- Varsa kayıt dosyası: `~/.cache/bt_kumanda.log`
+
+Sonuçlar yukarıdaki tabloya eklenir.
+
 ## Lisans
 
 GPL-3.0 (TV Kumanda ile aynı).

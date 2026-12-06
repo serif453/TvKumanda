@@ -240,8 +240,11 @@ class Baglanti:
 
     def sessiz_mi(self):
         if not self.hazir and self.s.baglanti is self:
-            yaz('SESSIZ 6 sn konuşmadı, bağlantı bırakılıyor (Stick yeniden dener)')
+            yaz('SESSIZ 6 sn konuşmadı, bağlantı koparılıyor (Stick yeniden dener)')
             self.s.koptu(self)
+            # Soketi kapatmak yetmiyor: Stick'in bekleyen (kaybolan) eşleşme isteği bağlantıyı 30 sn açık tutuyor.
+            # bluetoothd'den bağlantıyı gerçekten kopartmasını istiyoruz; Stick hemen yeniden dener.
+            self.s.kopar(self.adres)
         return False
 
     def kapat(self):
@@ -504,6 +507,14 @@ class Sunucu:
                 self.ozellik.Set('org.bluez.Adapter1', 'Alias', self.eski_ad)
             except dbus.exceptions.DBusException:
                 pass
+
+    def kopar(self, adres):
+        try:
+            yol = self.adaptor_yol + '/dev_' + adres.replace(':', '_')
+            dbus.Interface(self.bus.get_object('org.bluez', yol), 'org.bluez.Device1').Disconnect(
+                reply_handler=lambda: None, error_handler=lambda e: yaz('IZ koparma', e))
+        except dbus.exceptions.DBusException as e:
+            yaz('IZ koparma', e)
 
     def eslesmis_mi(self, adres):
         try:
