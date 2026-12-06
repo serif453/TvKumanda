@@ -224,6 +224,11 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   koparılır, ikinci bağlantıda baştan eşleşir): 3/3 çekirdek hiç paket atmadı, 23–35 sn'de eşleşti ve abone oldu.
   Fabrika/kurulum ekranı senaryosunda ayrıca doğrulanmalı. Kalıcı düzeltme çekirdekte olmalı (bilinmeyen bağlantıya
   ait ACL'yi kısa süre bekletmek): linux-bluetooth listesine btmon kaydıyla bildirilebilir.
+- **Doğrulandı: ikinci fabrika ayarı testi (22:57, Serif).** Aynı 10 adım, USB güç tasarrufu düzeltmesiyle: Stick
+  kurulum sihirbazının kumanda animasyonundayken Bağlan'dan 10 sn sonra **ilk denemede** eşleşti (BAGLANIYOR →
+  YENI_HEDEF → ESLESME → BAGLANDI aynı saniyede), çekirdek hiç paket atmadı, kurulum bu programla tamamlandı.
+  Önceki testte (güç tasarrufu açık) 4 deneme / ~3 dk sürmüştü. "Normale döndür" güç tasarrufunu `auto`'ya geri
+  aldı (doğrulandı). Kayıt: `/tmp/bt_fabrika2.snoop`.
 - Pencere: süreç çıktısı `readline()` ile okununca aynı anda gelen ikinci satır bir sonraki veriye kadar bekliyordu
   (KOPTU 20 sn geç); artık ham okunup satırlara bölünüyor.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
