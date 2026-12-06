@@ -94,7 +94,28 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
 - Olmazsa sıradaki fikirler: eşleşmeyi telefondan başlatmak (Stick'i tarayıp `createBond`), klasik HID
   (`BluetoothHidDevice`) yedeği, fare (imleç) raporu.
 
-## Devam planı (6 Aralık öğlen; Serif başka hesaptan devam edecek)
+## ÇALIŞTI (6 Aralık 13:55): bilgisayar Mi Stick'e kumanda oldu, tuşlar gidiyor
+
+- **Asıl engel bulundu:** BlueZ (5.88) GATT sunucusunu çipin **gerçek (public) adresine** bağlar; `static-addr` yalnızca
+  gerçek adresi olmayan çiplerde kullanılır (bluetoothd yeniden başlayınca da gerçek adrese döner). static-addr ile
+  Stick eşleşiyordu ama eşleşmeden hemen sonraki "servislerin ne?" sorusu (`Read By Group Type Request`) **hiç
+  cevaplanmadı**, çekirdek boşta kalan bağlantıyı 2-4 sn'de kendisi kesti ("Connection Terminated By Local Host").
+  Sabahki "Stick HID'e dokunmuyor / kopup bağlanıyor" döngüsünün sebebi buydu, Stick ya da ATVV değil.
+  Serif'in Realtek çipi (0bda:c123) gerçek adres değiştirmeyi desteklemiyor.
+- **Tutan tarif:** gerçek adres 50:C2:E8:CA:E8:6A + `bredr off` (yalnızca BLE), `static-addr 00:00:00:00:00:00`,
+  sade profil (180A/180F/1812; ATVV/OTA/a00a çıkarıldı, yedek `xiaomi-rc-profile.json.yedek`), emülatör önce, sonra
+  `btmgmt add-adv -c -l ...`. Stick (05:10'da bu adresle eşleşmiş olmasına rağmen) yeniden eşleşti, HID raporlarının
+  bildirimlerini açtı (12 Write Request), `down down up` Stick ekranında seçimi oynattı (Serif doğruladı).
+  Betik: `bluetooth-kumanda-araclar/temiz_deneme.sh` (bluetoothd yeniden başlatma adımı yok, gerekmez);
+  klavyeden kumanda: `kumanda.sh` (oklar, Enter, Backspace, h…). Kayıt: `~/bt-deneme-1353/`.
+- Fiş çekme / eski kimliği boşa düşürme adımı gerekmedi.
+- Küçük not: Stick çıkış raporuna (2a4d, 20 bayt) yazıyor, emülatör reddediyor; tuşları etkilemedi.
+- **Telefona etkisi:** Android'de uygulama BLE çevre biriminde kendi adresini seçemez (rastgele adres), Stick'in
+  telefon yayınına tepki vermemesi ayrı bir konu (sınırlı-keşfedilebilir bayrak). Bu sonuç telefon aracını doğrudan
+  düzeltmez; ama "eşleşip tuşların gitmemesi" görülürse önce GATT cevabı veriliyor mu bakılmalı.
+- Sırada: Stick'i kurulumdan geçirip Wi-Fi'a bağlamak (sonra Standart/ADB bağlantıyla TV Kumanda'dan yönetilir).
+
+## Devam planı (6 Aralık öğlen; Serif başka hesaptan devam edecek) — ESKİ, yukarıdaki sonuçla aşıldı
 
 **Durum (06:30):** Mi TV Stick ülke seçim ekranında (kurulum sihirbazı). Kumandası yok, Wi-Fi/ADB yok. Yedek XMRM-006
 kumandalar ~8 Aralık'ta geliyor. Serif'in bilgisayarı: CachyOS + KDE, **varsayılan kabuk fish** (bash komutları için
