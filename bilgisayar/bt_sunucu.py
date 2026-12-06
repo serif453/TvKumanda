@@ -14,7 +14,7 @@ Bu sunucu:
   - Eşleşme, şifreleme ve anahtarlar bluetoothd'de kalır; bu sunucu D-Bus ile bir eşleşme ajanı (NoInputNoOutput)
     ve yeniden bağlanma yayını kaydeder.
 
-Kullanım: bt_sunucu.py [--hedef <Stick adresi>] [--profil xiaomi-rc-profile.json] [--tablo]
+Kullanım: bt_sunucu.py [--hedef <Stick adresi>] [--profil xiaomi-rc-profile.json | --xiaomi-kimlik] [--tablo]
 Standart girişten komut: up down left right ok back home power vol+ vol- mute play menu status quit
 Standart çıkış (pencere okur): HAZIR, YENI_HEDEF <adres>, BLUEZ_YENIDEN (çıkış kodu 3), BAGLANIYOR, BAGLANDI (Stick konuşuyor), KOPTU, ABONE, GONDERILDI, DURUM, HATA ...
 
@@ -38,7 +38,68 @@ ATT_CID, LE_PUBLIC = 4, 1
 SOL_BLUETOOTH, BT_SECURITY, BT_SECURITY_MEDIUM = 274, 4, 2
 SUNUCU_MTU = 247
 TABAN = '-0000-1000-8000-00805f9b34fb'
-VARSAYILAN_PROFIL = Path.home() / 'xiaomi-mibox-bt-remote' / 'xiaomi-rc-profile.json'
+
+# Kendi yazdığımız HID rapor tanımı (USB HID Usage Tables, Consumer Page 0x0C): Report ID 1, 3 × 16 bit tüketici
+# kullanım dizisi. Mi kumandasının tuş raporuyla aynı biçim; Stick tuşları bu raporla tanıyor.
+RAPOR_TANIMI = bytes([
+    0x05, 0x0C,              # Usage Page (Consumer)
+    0x09, 0x01,              # Usage (Consumer Control)
+    0xA1, 0x01,              # Collection (Application)
+    0x85, 0x01,              #   Report ID (1)
+    0x15, 0x00,              #   Logical Minimum (0)
+    0x26, 0xFF, 0x03,        #   Logical Maximum (0x3FF)
+    0x19, 0x00,              #   Usage Minimum (0)
+    0x2A, 0xFF, 0x03,        #   Usage Maximum (0x3FF)
+    0x75, 0x10,              #   Report Size (16)
+    0x95, 0x03,              #   Report Count (3)
+    0x81, 0x00,              #   Input (Data, Array, Absolute)
+    0xC0,                    # End Collection
+])
+
+# PnP kimliği: kaynak 0x02 (USB-IF), Linux Foundation 0x1D6B / BlueZ 0x0246 (BlueZ'in kendi varsayılanı).
+# --xiaomi-kimlik ile gerçek Mi kumandasının numarasına (Bluetooth SIG 0x2717 / 0x32B9) geçilir.
+PNP_GENEL = bytes([0x02, 0x6B, 0x1D, 0x46, 0x02, 0x00, 0x01])
+PNP_XIAOMI = bytes([0x01, 0x17, 0x27, 0xB9, 0x32, 0x09, 0xD7])
+
+
+def gomulu_profil(xiaomi_kimlik=False):
+    """Koda gömülü sade kumanda profili (dış dosya gerekmez).
+
+    Numaralar, bu projede ilk eşleşen Mi TV Stick'in ezberiyle uyumlu olsun diye gerçek kumandanın standart HOGP
+    sırasını izler: pil 0x0015, cihaz bilgisi 0x0019 (9 özellik), tuş servisi 0x002c; tuş raporu 0x003b, onun
+    abonelik kutusu 0x003c. Ses/mikrofon, Xiaomi'ye özel raporlar, yazılım güncelleme ve Google ses servisi yok.
+    """
+    def oz(uuid, ozel, deger=b'', tanimlar=()):
+        return {'uuid': uuid, 'properties': ozel, 'value': deger.hex(),
+                'descriptors': [{'uuid': u, 'value': v.hex()} for u, v in tanimlar]}
+
+    def u16(x):
+        return '0000%04x%s' % (x, TABAN)
+
+    yazi = lambda t: t.encode() + b'\x00'
+    return {'services': [
+        {'uuid': u16(0x180F), 'characteristics': [oz(u16(0x2A19), 0x12, b'\x64')]},            # pil %100
+        {'uuid': u16(0x180A), 'characteristics': [
+            oz(u16(0x2A29), 0x02, yazi('TV Kumanda')),
+            oz(u16(0x2A24), 0x02, yazi('BT Kumanda')),
+            oz(u16(0x2A25), 0x02, yazi('0001')),
+            oz(u16(0x2A27), 0x02, yazi('1.0')),
+            oz(u16(0x2A26), 0x02, yazi('1.0')),
+            oz(u16(0x2A28), 0x02, yazi('1.0')),
+            oz(u16(0x2A23), 0x02, bytes(8)),                                                     # System ID
+            oz(u16(0x2A2A), 0x02, bytes([0xFE, 0x00, 0x65, 0x78, 0x70, 0x65, 0x72])),         # IEEE 11073: deneysel
+            oz(u16(0x2A50), 0x02, PNP_XIAOMI if xiaomi_kimlik else PNP_GENEL),
+        ]},
+        {'uuid': u16(0x1812), 'characteristics': [
+            oz(u16(0x2A4A), 0x02, bytes([0x11, 0x01, 0x00, 0x02])),   # HID 1.11, ülke yok, normalde bağlanabilir
+            oz(u16(0x2A4C), 0x04, b'\x00'),                            # kontrol noktası (askıya al / uyan)
+            oz(u16(0x2A4E), 0x06, b'\x01'),                            # protokol modu: rapor
+            oz(u16(0x2A4B), 0x02, RAPOR_TANIMI),
+            oz(u16(0x2A22), 0x12, bytes(8)),                           # açılış klavyesi girişi (HOGP; kullanılmaz)
+            oz(u16(0x2A32), 0x0E, b'\x00'),                            # açılış klavyesi çıkışı (HOGP; kullanılmaz)
+            oz(u16(0x2A4D), 0x12, bytes(6), [(u16(0x2908), b'\x01\x01')]),   # tuş raporu: Report ID 1, giriş
+        ]},
+    ]}
 
 # HID tüketici kullanım kodları (Mi kumandasının raporu: 3 × 16 bit kullanım, Report ID 1)
 TUSLAR = {'up': 0x42, 'down': 0x43, 'left': 0x44, 'right': 0x45, 'ok': 0x41, 'back': 0x224, 'home': 0x223,
@@ -342,10 +403,12 @@ class Yayin(dbus.service.Object):
 
 
 class Sunucu:
-    def __init__(self, hedef, profil_yolu):
+    def __init__(self, hedef, profil_yolu, xiaomi_kimlik=False):
         import json
         self.hedef = hedef.upper() if hedef else None   # None: eşleşme modu
-        self.tablo, self.rapor1 = tablo_kur(json.loads(Path(profil_yolu).read_text()))
+        profil = json.loads(Path(profil_yolu).read_text()) if profil_yolu else gomulu_profil(xiaomi_kimlik)
+        self.profil_adi = Path(profil_yolu).name if profil_yolu else 'gömülü'
+        self.tablo, self.rapor1 = tablo_kur(profil)
         self.baglanti = None
         self.dinle = None
         self.cikis_kodu = 0
@@ -388,7 +451,8 @@ class Sunucu:
                                  error_handler=lambda e: yaz('HATA yayın', e))
 
         GLib.io_add_watch(sys.stdin.fileno(), GLib.IO_IN | GLib.IO_HUP, self.komut_oku)
-        yaz('HAZIR adaptör %s, tablo 0x0001-0x%04x, tuş raporu 0x%04x' % (adres, len(self.tablo), self.rapor1.kol))
+        yaz('HAZIR adaptör %s, profil %s, tablo 0x0001-0x%04x, tuş raporu 0x%04x'
+            % (adres, self.profil_adi, len(self.tablo), self.rapor1.kol))
         if self.hedef is None:
             yaz('ESLESME_MODU ilk eşleşen cihaz kabul edilecek')
         # bluetoothd yeniden başlarsa (ör. uykudan uyanınca) ATT kanalı, yayın ve ajan ona geçer/kaybolur.
@@ -471,10 +535,11 @@ class Sunucu:
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('--hedef', default='', help='Stick Bluetooth adresi (boş: eşleşme modu, ilk eşleşen cihaz)')
-    a.add_argument('--profil', default=str(VARSAYILAN_PROFIL))
+    a.add_argument('--profil', default='', help='gerçek kumanda profili (JSON); boş: gömülü sade profil')
+    a.add_argument('--xiaomi-kimlik', action='store_true', help='gömülü profilde Xiaomi PnP kimliği kullan')
     a.add_argument('--tablo', action='store_true', help='yalnızca tabloyu yazdır ve çık')
     g = a.parse_args()
-    s = Sunucu(g.hedef, g.profil)
+    s = Sunucu(g.hedef, g.profil, g.xiaomi_kimlik)
     if g.tablo:
         for o in s.tablo:
             print('0x%04x %s %s' % (o.kol, o.tur[::-1].hex(), o.deger.hex()))

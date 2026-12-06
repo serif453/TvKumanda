@@ -146,10 +146,20 @@ Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.
   kopma" döngüsüne girdi, Stick'te açık ayar ekranından Geri ile çıkınca yeniden eşleşti (`JustWorksRepairing =
   confirm` yolu ilk kez gerçekten çalıştı), MiTVStick kaydedildi, 8 abonelik geldi.
   - Pencere bu döngüyü (2 kez konuşmadan kopma) görünce "Stick yeniden eşleşmek istiyor" ipucu gösterir.
+- **Gömülü sade profil (19:18, yapıldı, varsayılan):** `bt_sunucu.gomulu_profil()`: pil (%100), cihaz bilgisi (9
+  özellik, kendi değerlerimiz, PnP 0x02/1D6B/0246 = BlueZ'in varsayılanı; `--xiaomi-kimlik` ile 2717:32B9), tuş
+  servisi (HID bilgisi, kontrol noktası, protokol modu, **kendi yazdığımız** rapor tanımı: Consumer Control, Report
+  ID 1, 3 × 16 bit dizi; HOGP açılış klavyesi giriş/çıkış; tuş raporu). 61 öznitelik (0x0001–0x003d). Numaralar
+  gerçek kumandanın standart HOGP sırasıyla aynı olduğu için bu Stick'in ezberiyle uyumlu: tuş raporu 0x003b, CCCD
+  0x003c, pil CCCD 0x0018, açılış klavyesi CCCD 0x0037. Xiaomi'ye özel E0 raporu (Stick yeniden bağlanırken 0x0064'ü
+  okuyordu) yok; sorun çıkarmadı. Profil dosyası artık isteğe bağlı (pencerede boş = gömülü).
+  - Serif denedi: pencere kapatıp açınca Stick yine "yeniden eşleşme" takılmasına girdi; Stick'te "Unut" seçeneği
+    çıkmadı, Stick doğrudan **animasyonlu kumanda eşleştirme ekranını** açtı (kumandasız Stick'in gördüğü ekran).
+    Bağlan (3 dk yayın) → 11 sn'de onaysız eşleşti, 0x0037 + 0x003c aboneliği, tuşlar gitti. Durdur → Bağlan:
+    Stick aynı saniyede eşleşmeden bağlandı, tuşlar gitti. Yani en kötü senaryo dış dosya olmadan çalışıyor.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
-  (1) ~~otomatik cihaz bulma~~ yapıldı; (2) gömülü sade profil
-  (dış dosya gerekmesin; bu Stick'in eski ezberi için tüketici raporu yine 0x003b/0x003c'de); (3) `btmgmt`
+  (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) `btmgmt`
   bağımlılığını kaldırma (Ubuntu'da yok; mgmt soketi Python'dan) ve tek dosyalık paket; (4) Windows/Mac için Ubuntu
   canlı USB tarifi; (5) başka cihaz/adaptörlerde deneme (XDA/Reddit), paylaşılabilir teşhis kaydı.
   Test fikri (Serif): Stick'i sıfırlamadan Xiaomi RC'yi unut + yeniden başlat; Wi-Fi'ı unutturma (ADB emniyet),

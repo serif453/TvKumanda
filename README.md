@@ -118,8 +118,9 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
 - **BT Kumanda (Linux bilgisayar, deneysel):** telefonun geçemediği durum için `bilgisayar/` klasöründe küçük bir
   pencere. Linux bilgisayar gerçek bir Xiaomi RC gibi görünür; kumandası hiç olmayan Mi TV Stick kurulum
   sihirbazında onu kendisi bulup sormadan eşleşir. Yön tuşları, OK, Geri, Ana ekran, Güç, Menü ve ses tuşları ekrandan
-  ya da klavyeden gider; bilgisayar yeniden başlasa da Stick kendiliğinden yeniden bağlanır. BlueZ, PyQt6 ve gerçek
-  bir Xiaomi RC'nin servis profili gerekir; yazı yazılamaz. Ayrıntı: [bilgisayar/README.md](bilgisayar/README.md)
+  ya da klavyeden gider; bilgisayar yeniden başlasa ya da uykudan uyansa da Stick kendiliğinden yeniden bağlanır.
+  Stick adresi gerekmez (ilk eşleşen cihaz kaydedilir), kumanda profili gömülü gelir. BlueZ ve PyQt6 gerekir; yazı
+  yazılamaz. Ayrıntı: [bilgisayar/README.md](bilgisayar/README.md)
 
 ### Kısayollar
 - Sık yaptığın işleri tek dokunuşa indir: bir kısayol, sırayla çalışan adımlardan oluşur (tuş basma, uygulama açma,

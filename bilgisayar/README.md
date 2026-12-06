@@ -11,9 +11,8 @@ eşleşmiş "kumandasına" kendiliğinden bağlanır.
 
 - Linux, BlueZ (bluetoothd), `btmgmt`, `pkexec` (polkit) ve bir polkit şifre penceresi (KDE/GNOME'da hazır)
 - Python 3, PyQt6, python-dbus, python-gobject
-- Gerçek bir Xiaomi RC'nin servis profili: `xiaomi-rc-profile.json` (varsayılan
-  `~/xiaomi-mibox-bt-remote/xiaomi-rc-profile.json`, 1800/1801/180A/180F/1812 servisleri). Bu dosya depoya
-  alınmadı; pencerede "Ayarlar ve kayıt"tan seçilebilir.
+- Başka bir şey gerekmez: kumanda profili koda gömülü (kendi yazdığımız sade tablo: pil, cihaz bilgisi, tek tuş
+  raporu). İstenirse gerçek bir Xiaomi RC'den alınmış `xiaomi-rc-profile.json` "Ayarlar ve kayıt"tan seçilebilir.
 
 ## Kullanım
 
@@ -44,8 +43,8 @@ Xiaomi RC.
 
 ## Nasıl çalışıyor
 
-- `bt_sunucu.py`: kendi küçük GATT (ATT) sunucumuz. Stick'in ilk eşleşmede ezberlediği servis tablosunu aynı
-  numaralarla sunar, abonelik kutularını (CCCD) hep açık gösterir, tuşları HID tüketici raporu olarak bildirir.
+- `bt_sunucu.py`: kendi küçük GATT (ATT) sunucumuz. Gömülü sade profili (ya da seçilen profil dosyasını) Stick'in
+  ezberlediği numaralarla sunar, abonelik kutularını (CCCD) hep açık gösterir, tuşları HID tüketici raporu olarak bildirir.
   BlueZ'in kendi GATT sunucusu abonelikleri yalnızca bellekte tutuyor; yeniden başlayınca Stick tuşları dinlemeyi
   bırakıyordu. Eşleşme, şifreleme ve anahtarlar bluetoothd'de kalır. Root gerekmez.
 - `bt_kumanda.py` (PyQt6): sunucuyu alt süreç olarak çalıştırır, tuşları onun girişine yazar, durumu gösterir.

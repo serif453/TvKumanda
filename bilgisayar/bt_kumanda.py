@@ -23,7 +23,6 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QFrame, QGr
 BURASI = Path(__file__).resolve().parent
 YARDIMCI = BURASI / 'bt_hazirla.sh'
 SUNUCU = BURASI / 'bt_sunucu.py'
-VARSAYILAN_PROFIL = str(Path.home() / 'xiaomi-mibox-bt-remote' / 'xiaomi-rc-profile.json')
 KAYIT_DOSYASI = Path.home() / '.cache' / 'bt_kumanda.log'  # ham kayıt (sorun bildirmek için)
 MAC = re.compile(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
 
@@ -138,7 +137,8 @@ class Pencere(QMainWindow):
         form = QFormLayout()
         self.e_stick = QLineEdit(self.ayar.value('stick', ''))
         self.e_stick.setPlaceholderText('boş: ilk eşleşen cihaz')
-        self.e_profil = QLineEdit(self.ayar.value('profil', VARSAYILAN_PROFIL))
+        self.e_profil = QLineEdit(self.ayar.value('profil', ''))
+        self.e_profil.setPlaceholderText('boş: gömülü profil')
         sec = QPushButton('…', clicked=self.profil_sec)
         sec.setFixedWidth(36)
         ph = QHBoxLayout()
@@ -213,10 +213,11 @@ class Pencere(QMainWindow):
     # ---------- bağlanma ----------
     def baglan(self):
         stick = self.e_stick.text().strip().upper()
-        profil = Path(os.path.expanduser(self.e_profil.text().strip()))
+        profil_yazi = self.e_profil.text().strip()
+        profil = Path(os.path.expanduser(profil_yazi)) if profil_yazi else None
         if stick and not MAC.fullmatch(stick):
             return self.hata('Stick adresi geçersiz (örnek: B8:C6:AA:71:86:F1).')
-        if not profil.is_file():
+        if profil is not None and not profil.is_file():
             return self.hata(f'Kumanda profili bulunamadı:\n{profil}\n\nAyarlar\'dan xiaomi-rc-profile.json dosyasını seç.')
         if self.yardimci and self.yardimci.state() != QProcess.ProcessState.NotRunning:
             return
@@ -231,7 +232,7 @@ class Pencere(QMainWindow):
             subprocess.run(['kill', '-INT', *map(str, baska)])
             time.sleep(2)
         self.ayar.setValue('stick', stick)
-        self.ayar.setValue('profil', str(profil))
+        self.ayar.setValue('profil', str(profil) if profil else '')
 
         self.hazir_dosya.unlink(missing_ok=True)
         if self.calisiyor():
@@ -282,7 +283,7 @@ class Pencere(QMainWindow):
         self.sunucu.readyReadStandardOutput.connect(self.sunucu_okundu)
         self.sunucu.finished.connect(self.sunucu_bitti)
         self.sunucu.start(sys.executable, ['-u', str(SUNUCU), '--hedef', self.ayar.value('stick') or '',
-                                           '--profil', self.ayar.value('profil')])
+                                           '--profil', self.ayar.value('profil') or ''])
         self.b_durdur.setEnabled(True)
 
     def sunucu_okundu(self):
