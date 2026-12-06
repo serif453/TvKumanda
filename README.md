@@ -115,6 +115,11 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
   **Kumandası hiç olmayan bir cihaza kendiliğinden eşleşme çalışmıyor:** Mi TV Stick bu yayına tepki vermedi; telefondan
   başlatılan eşleşmede de cihaz ekranında "Eşleştir" onayı istiyor (Android, ekranı olan cihazlarla onaysız eşleşmeye
   izin vermiyor). Android 8 ve üstü, BLE yayın desteği olan bir telefon gerekir
+- **BT Kumanda (Linux bilgisayar, deneysel):** telefonun geçemediği durum için `bilgisayar/` klasöründe küçük bir
+  pencere. Linux bilgisayar gerçek bir Xiaomi RC gibi görünür; kumandası hiç olmayan Mi TV Stick kurulum
+  sihirbazında onu kendisi bulup sormadan eşleşir. Yön tuşları, OK, Geri, Ana ekran, Güç, Menü ve ses tuşları ekrandan
+  ya da klavyeden gider; bilgisayar yeniden başlasa da Stick kendiliğinden yeniden bağlanır. BlueZ, PyQt6 ve gerçek
+  bir Xiaomi RC'nin servis profili gerekir; yazı yazılamaz. Ayrıntı: [bilgisayar/README.md](bilgisayar/README.md)
 
 ### Kısayollar
 - Sık yaptığın işleri tek dokunuşa indir: bir kısayol, sırayla çalışan adımlardan oluşur (tuş basma, uygulama açma,
@@ -159,7 +164,7 @@ Menü adları markaya göre biraz farklı olabilir.
 | ADB onay sorusu kayboldu | Uygulamada yeniden bağlan; soru TV'de tekrar çıkar |
 | Netflix vb. ekran görüntüsünde siyah | Korumalı videolar görüntülenemez; bu bir hata değil |
 | MKV, AVI gibi videolar Cast'te açılmıyor | TV'nin Chromecast oynatıcısı bu biçimleri genelde desteklemez. DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
-| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | Cihaz eski Wi-Fi'ını görürse kendiliğinden bağlanır: telefonun hotspot'unu eski ağ adı ve şifresiyle aç. HDMI-CEC açıksa TV'nin kendi kumandası da işe yarar. Olmazsa yedek kumanda gerekir (Bluetooth kumanda aracı onay ekranını geçemiyor) |
+| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | Cihaz eski Wi-Fi'ını görürse kendiliğinden bağlanır: telefonun hotspot'unu eski ağ adı ve şifresiyle aç. HDMI-CEC açıksa TV'nin kendi kumandası da işe yarar. Linux bilgisayarın varsa BT Kumanda (`bilgisayar/`) Mi TV Stick'e onaysız eşleşir. Olmazsa yedek kumanda gerekir (telefondaki Bluetooth kumanda aracı onay ekranını geçemiyor) |
 | TS videosu Cast'te açılmıyor | Uygulama nedenini yazar; görüntü ya da ses biçimi uygun değilse DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
 
 ## Sorun bildirme

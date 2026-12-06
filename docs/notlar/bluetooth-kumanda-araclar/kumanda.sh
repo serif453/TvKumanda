@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Klavyeden Mi TV Stick kumandası: temiz_deneme.sh ile açılan emülatöre (/tmp/xrc.in) tuş gönderir.
 # Oklar = yön, Enter = OK, Backspace = Geri, h = Ana ekran, p = Güç, + / - = ses, m = sessiz, s = durum, q = çıkış.
-FIFO=/tmp/xrc.in
+FIFO=${1:-/tmp/xrc.in}   # sunucu için: kumanda.sh <sunucunun giriş borusu>
 [ -p "$FIFO" ] || { echo "Emülatör açık değil (önce temiz_deneme.sh)."; exit 1; }
 gonder() { echo "$1" > "$FIFO"; printf '\r%-12s' "$1"; }
 echo "Oklar · Enter=OK · Backspace=Geri · h=Ana ekran · p=Güç · +/-=Ses · m=Sessiz · s=Durum · q=Çıkış"

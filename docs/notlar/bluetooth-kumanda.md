@@ -94,6 +94,43 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
 - Olmazsa sıradaki fikirler: eşleşmeyi telefondan başlatmak (Stick'i tarayıp `createBond`), klasik HID
   (`BluetoothHidDevice`) yedeği, fare (imleç) raporu.
 
+## BT Kumanda penceresi + kendi GATT sunucumuz (6 Aralık 15:40) — bilgisayar yeniden başlasa da çalışıyor
+
+Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.sh` pkexec yardımcı, `README.md`).
+`bilgisayar/**` Android derlemesini tetiklemez (`build.yml` paths-ignore).
+
+- **Asıl sorun (emülatörle):** Stick (Android) tuş raporlarına yalnızca o kumandayla **ilk** eşleşmede abone olur
+  (8 CCCD yazımı). Sonraki her bağlantıda yalnızca tüketici raporunun CCCD'sini (0x003c) okur, "01 00" bekler;
+  "00 00" görürse yeniden abone olmaz, tuşları da dinlemez. BlueZ CCCD durumunu yalnızca bellekte tutar
+  (diske yalnızca Service Changed CCC'si yazılır), emülatör/bluetoothd yeniden başlayınca "00 00" der.
+  Stick'te "Unut" bile bu ezberi silmedi (14:42'de taze eşleşmeden sonra da 0x003c'yi okudu, yazmadı).
+- **İkinci tuzak:** BlueZ dış GATT uygulamasına her kayıtta bir sonraki boş numarayı verir; emülatör yeniden
+  başladıkça HID 0x002c'den 0x0400'lere kaydı, Stick'in ezberlediği 0x003c "Invalid Handle" oldu.
+- **Denenip çöpe atılan:** ham HCI ile ATT bildirimi göndermek (paket Stick'e ulaştı, Android CCCD kapalı diye yok
+  saydı; üstelik çipin paket sayacını bozup "Read Remote Features" takılmasına yol açtı → çip kapat/aç gerekti).
+  Bu yüzden `bt_gonder.py` silindi; çekirdeği atlayan gönderim bir daha yapılmamalı.
+- **Çözüm, `bt_sunucu.py` (root gerekmez):** ATT kanalını (L2CAP LE, CID 4) bluetoothd'den **sonra** dinler —
+  çekirdek sabit kanalı listedeki ilk (en son açılan) dinleyiciye verir, bluetoothd'ninki atlanır. Tabloyu
+  13:53'teki ile birebir kurar: 0x0001–0x0014 bluetoothd'nin kendi servisleri (GAP, GATT, BLE-MIDI), 0x0015'ten
+  itibaren profil (`xiaomi-rc-profile.json`) BlueZ kuralıyla (bildirim, değer, CCCD, diğer tanımlayıcılar);
+  13:53 kaydıyla 141 öznitelik karşılaştırıldı, fark 0. CCCD okuması hep "01 00"; tuşlar normal bildirim.
+  Eşleşme/şifreleme/anahtarlar bluetoothd'de kalır; sunucu D-Bus'tan NoInputNoOutput ajanı (yalnızca hedef
+  Stick) + "Xiaomi RC" yeniden bağlanma yayını kaydeder.
+- **Kabul edilince şifreleme iste** (`BT_SECURITY` MEDIUM): Stick çevre birimden Security Request bekliyor;
+  gelmezse sessiz kalıyor, çekirdek boştaki bağlantıyı 2 sn'de kesiyor, birkaç denemeden sonra Stick anahtarı
+  bozuk sayıp yeniden eşleşmeye kalkıyor.
+- **`JustWorksRepairing = confirm`** (`bt_hazirla.sh` bir kez yazar, bluetoothd'yi yeniden başlatır): varsayılan
+  `never`, eşleşmiş Stick'in yeniden eşleşmesini sormadan reddediyordu ("Passkey entry failed").
+- **Doğrulanan (Serif):** sunucuyla taze eşleşme → tuşlar; sunucu yeniden başlatma + `systemctl restart bluetooth`
+  + bredr off sonrası Stick kendiliğinden bağlandı → tuşlar gitti; pencereyle Aksesuar ekle → tuşlar.
+- **Bilinen sınırlar:** Stick "baştan eşleşme" moduna düşerse eşleşme isteğini bağlantıyla aynı anda atıyor,
+  Realtek çip bu ilk paketi kaçırabiliyor → Stick'te Aksesuar ekle → Xiaomi RC ile elle eşleştirmek en güvenlisi.
+  bluetoothd sunucu açıkken yeniden başlarsa kanal yine ona geçer (pencere yardımcıdan gelen bu adımda sunucuyu
+  yeniler; dışarıdan yeniden başlatmayı sunucu henüz fark etmiyor). Pencere kapatıp açma ve gerçek bilgisayar
+  yeniden başlatması pencereyle ayrıca denenmedi (sunucu + bluetoothd yeniden başlatma terminalde denendi).
+- Eski emülatör yolu (`temiz_deneme.sh`, `kumanda.sh`) yalnızca kayıt için duruyor; `kumanda.sh <boru>` sunucunun
+  girişine de yazabilir.
+
 ## ÇALIŞTI (6 Aralık 13:55): bilgisayar Mi Stick'e kumanda oldu, tuşlar gidiyor
 
 - **Asıl engel bulundu:** BlueZ (5.88) GATT sunucusunu çipin **gerçek (public) adresine** bağlar; `static-addr` yalnızca

@@ -9,6 +9,7 @@ on:
       - 'LICENSE'
       - 'CLAUDE.md'
       - 'docs/**'
+      - 'bilgisayar/**'
   workflow_dispatch:
 
 permissions:
