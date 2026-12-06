@@ -88,8 +88,9 @@ Tek modül (`app`), Jetpack Compose, paket `com.serif.tvkumanda`. Ayrıntılar p
 - Kısayollar: ilk sürüm hazır (7 Kasım 2026); sırada ana ekrana kısayol, widget / hızlı ayar kutusu, zamanlı çalıştırma.
 - Cast: TS temel yolu eklendi (`docs/notlar/cast.md`); sırada ses çevirme, sonra MKV (Windows'taki Airflow benzeri).
 - İleride: uygulamanın adı "TV Everything" gibi bir şey olabilir.
-- **BT Kumanda (bilgisayar, 6 Aralık):** Linux bilgisayarı Mi TV Stick'e Bluetooth kumanda yapan tek dosya,
-  `bilgisayar/bt-kumanda.py` (GTK 3 pencere + kendi GATT sunucusu + mgmt yardımcı; bilgisayar yeniden başlasa da çalışır). Nedenler `docs/notlar/bluetooth-kumanda.md`.
+- **BT Kumanda (bilgisayar, 6 Aralık):** ayrı depoya taşındı: `serif453/mi-box-mi-tv-stick-linux-remote` (yerelde
+  `~/Projeler/mi-box-mi-tv-stick-linux-remote`). Burada `bilgisayar/` yalnızca yönlendirme; geçmiş ve nedenler
+  `docs/notlar/bluetooth-kumanda.md`.
 
 ### Sonra bakılacak fikirler (HoangTran0410/tv-remote, MIT)
 Kendi planlanan özellikler bittikten sonra:

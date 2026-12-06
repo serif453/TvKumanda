@@ -115,12 +115,10 @@ Sol üstteki ⚙️ düğmesiyle açılan tam sayfa:
   **Kumandası hiç olmayan bir cihaza kendiliğinden eşleşme çalışmıyor:** Mi TV Stick bu yayına tepki vermedi; telefondan
   başlatılan eşleşmede de cihaz ekranında "Eşleştir" onayı istiyor (Android, ekranı olan cihazlarla onaysız eşleşmeye
   izin vermiyor). Android 8 ve üstü, BLE yayın desteği olan bir telefon gerekir
-- **BT Kumanda (Linux bilgisayar, deneysel):** telefonun geçemediği durum için `bilgisayar/` klasöründe küçük bir
-  pencere. Linux bilgisayar gerçek bir Xiaomi RC gibi görünür; kumandası hiç olmayan Mi TV Stick kurulum
-  sihirbazında onu kendisi bulup sormadan eşleşir. Yön tuşları, OK, Geri, Ana ekran, Güç, Menü ve ses tuşları ekrandan
-  ya da klavyeden gider; bilgisayar yeniden başlasa ya da uykudan uyansa da Stick kendiliğinden yeniden bağlanır.
-  Stick adresi gerekmez (ilk eşleşen cihaz kaydedilir), kumanda profili gömülü gelir. Tek satırla kurulur (`wget -qO- …/kur.sh | bash`); Windows'ta Ubuntu canlı USB ile; yazı
-  yazılamaz. Ayrıntı: [bilgisayar/README.md](bilgisayar/README.md)
+- **BT Kumanda (Linux bilgisayar, deneysel):** telefonun geçemediği durum için ayrı depo:
+  [mi-box-mi-tv-stick-linux-remote](https://github.com/serif453/mi-box-mi-tv-stick-linux-remote). Linux bilgisayar
+  gerçek bir Xiaomi RC gibi görünür; kumandası olmayan Mi TV Stick / Mi Box kumanda eşleştirme ekranında onu kendisi
+  bulup sormadan eşleşir (fabrika ayarlarındaki Stick ile ilk denemede doğrulandı). Tek satırla kurulur.
 
 ### Kısayollar
 - Sık yaptığın işleri tek dokunuşa indir: bir kısayol, sırayla çalışan adımlardan oluşur (tuş basma, uygulama açma,
@@ -165,7 +163,7 @@ Menü adları markaya göre biraz farklı olabilir.
 | ADB onay sorusu kayboldu | Uygulamada yeniden bağlan; soru TV'de tekrar çıkar |
 | Netflix vb. ekran görüntüsünde siyah | Korumalı videolar görüntülenemez; bu bir hata değil |
 | MKV, AVI gibi videolar Cast'te açılmıyor | TV'nin Chromecast oynatıcısı bu biçimleri genelde desteklemez. DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
-| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | Cihaz eski Wi-Fi'ını görürse kendiliğinden bağlanır: telefonun hotspot'unu eski ağ adı ve şifresiyle aç. HDMI-CEC açıksa TV'nin kendi kumandası da işe yarar. Linux bilgisayarın varsa BT Kumanda (`bilgisayar/`) Mi TV Stick'e onaysız eşleşir. Olmazsa yedek kumanda gerekir (telefondaki Bluetooth kumanda aracı onay ekranını geçemiyor) |
+| Kumandası kayıp, Wi-Fi'ı olmayan cihaz | Cihaz eski Wi-Fi'ını görürse kendiliğinden bağlanır: telefonun hotspot'unu eski ağ adı ve şifresiyle aç. HDMI-CEC açıksa TV'nin kendi kumandası da işe yarar. Linux bilgisayarın varsa [BT Kumanda](https://github.com/serif453/mi-box-mi-tv-stick-linux-remote) Mi TV Stick'e onaysız eşleşir. Olmazsa yedek kumanda gerekir (telefondaki Bluetooth kumanda aracı onay ekranını geçemiyor) |
 | TS videosu Cast'te açılmıyor | Uygulama nedenini yazar; görüntü ya da ses biçimi uygun değilse DLNA Sunucu ile TV'nin kendi oynatıcısını dene |
 
 ## Sorun bildirme

@@ -231,6 +231,9 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
   aldı (doğrulandı). Kayıt: `/tmp/bt_fabrika2.snoop`.
 - Pencere: süreç çıktısı `readline()` ile okununca aynı anda gelen ikinci satır bir sonraki veriye kadar bekliyordu
   (KOPTU 20 sn geç); artık ham okunup satırlara bölünüyor.
+- **Ayrı depo (23:45):** `serif453/mi-box-mi-tv-stick-linux-remote` (herkese açık, GPL-3.0, İngilizce + Türkçe README,
+  konu etiketleri). Ad Serif'in seçimi (aramada bulunsun). Kod oraya taşındı; burada `bilgisayar/kur.sh` yeni betiğe
+  yönlendirir, `bilgisayar/README.md` yönlendirme. Pencere hâlâ yalnızca Türkçe (İngilizce arayüz sırada).
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
