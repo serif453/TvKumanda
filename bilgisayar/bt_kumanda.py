@@ -3,7 +3,7 @@
 
 Bluetooth işini kendi sunucumuz (bt_sunucu.py) yapar: Stick'in ezberlediği servis tablosunu sunar, abonelikleri hep
 açık gösterir, tuşları bildirim olarak gönderir. Yönetici yetkisi gereken Bluetooth ayarı ve eşleşme yayını
-bt_hazirla.sh'de (pkexec, tek şifre sorusu). Ayrıntılar: README.md ve docs/notlar/bluetooth-kumanda.md.
+bt_hazirla.py'de (pkexec, tek şifre sorusu). Ayrıntılar: README.md ve docs/notlar/bluetooth-kumanda.md.
 
 GPL-3.0, TV Kumanda projesinin parçası.
 """
@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QFormLayout, QFrame, QGr
                              QVBoxLayout, QWidget)
 
 BURASI = Path(__file__).resolve().parent
-YARDIMCI = BURASI / 'bt_hazirla.sh'
+YARDIMCI = BURASI / 'bt_hazirla.py'
 SUNUCU = BURASI / 'bt_sunucu.py'
 KAYIT_DOSYASI = Path.home() / '.cache' / 'bt_kumanda.log'  # ham kayıt (sorun bildirmek için)
 MAC = re.compile(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}')
@@ -61,7 +61,8 @@ class Pencere(QMainWindow):
         self.setWindowTitle('BT Kumanda — Mi TV Stick')
         self.ayar = QSettings('TvKumanda', 'bt_kumanda')
         self.sunucu = None        # bt_sunucu.py süreci
-        self.yardimci = None      # pkexec bt_hazirla.sh süreci
+        self.yardimci = None      # pkexec bt_hazirla.py süreci
+        self.eslesme = False      # bu Bağlan'da 3 dk eşleşme yayını açılıyor mu
         self.mod_degisti = False  # bu oturumda Bluetooth yalnızca BLE'ye alındı mı
         self.bagli = False
         self.hazir_dosya = Path(QStandardPaths.writableLocation(
@@ -234,6 +235,10 @@ class Pencere(QMainWindow):
         self.ayar.setValue('stick', stick)
         self.ayar.setValue('profil', str(profil) if profil else '')
 
+        # Eşleşme yayını (3 dk) yalnızca gerektiğinde: kayıtlı cihaz yok, Stick yeniden eşleşmeye takıldı ya da sunucu
+        # zaten açıkken tekrar Bağlan'a basıldı. Normalde açmıyoruz: sunucu kapanınca açık kalan yayın Stick'i
+        # sunucusuz bilgisayara bağlıyor, Stick de "kumandam bozuldu" deyip eşleştirme animasyonuna düşüyor.
+        self.eslesme = not stick or getattr(self, 'yarim', 0) >= 1 or self.calisiyor()
         self.hazir_dosya.unlink(missing_ok=True)
         if self.calisiyor():
             self.hazir_dosya.touch()  # sunucu zaten açık; yalnızca eşleşme yayını aç
@@ -242,7 +247,8 @@ class Pencere(QMainWindow):
         self.yardimci.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.yardimci.readyReadStandardOutput.connect(self.yardimci_okundu)
         self.yardimci.finished.connect(self.yardimci_bitti)
-        self.yardimci.start('pkexec', [str(YARDIMCI), 'baglan', str(self.hazir_dosya)])
+        self.yardimci.start('pkexec', [str(YARDIMCI), 'baglan', str(self.hazir_dosya)]
+                            + (['eslesme'] if self.eslesme else []))
 
     def yardimci_okundu(self):
         for satir in bytes(self.yardimci.readAllStandardOutput()).decode(errors='replace').splitlines():
@@ -258,6 +264,9 @@ class Pencere(QMainWindow):
                 if not self.calisiyor():
                     self.hazir_dosya.unlink(missing_ok=True)
                     self.sunucu_baslat()
+                if not self.eslesme and not self.bagli:
+                    self.durum('Stick bekleniyor', SARI, 'Eşleşmiş Stick açılınca birkaç saniye içinde kendisi '
+                               'bağlanır. Uzun sürerse Bağlan\'a yeniden bas (eşleşme yayını da açılır).')
             elif satir.startswith('YAYIN:') and not self.bagli:
                 self.durum('Stick bekleniyor', SARI, 'Eşleşmiş Stick birkaç saniye içinde bağlanır. İlk eşleşme '
                            'için Stick\'te Aksesuar ekle → Xiaomi RC (3 dk açık).')
@@ -317,7 +326,7 @@ class Pencere(QMainWindow):
                     self.yarim = getattr(self, 'yarim', 0) + 1
                 self.baglanti_durumu(False)
                 if self.yarim >= 2:
-                    self.durum('Stick yeniden eşleşmek istiyor', SARI, 'Stick\'te açık bir ayar ekranı varsa Geri ile çık. '
+                    self.durum('Stick yeniden eşleşmek istiyor', SARI, 'Bağlan\'a bas (eşleşme yayını açılır). Stick\'te açık bir ayar ekranı varsa Geri ile çık. '
                                'Olmazsa Ayarlar → Uzaktan kumandalar ve aksesuarlar → Xiaomi RC → Unut, sonra '
                                'Aksesuar ekle → Xiaomi RC. '
                                '(Kurulum ekranındaysa kumanda eşleştirme ekranında bekle.)')
@@ -390,6 +399,9 @@ class Pencere(QMainWindow):
         self.durum('Eşleşme modu', SARI, 'Bağlan\'a bas, sonra Stick\'te kumanda eşleştirmeyi başlat.')
 
     def normale_don(self):
+        # Önce sunucu kapanır (kendi D-Bus yayını da onunla kalkar), sonra yardımcı eşleşme yayınını kaldırıp çipi
+        # kapatıp açar. Ters sıra (6 Aralık 19:42) kötüydü: çip açılınca bluetoothd sunucunun yayınını yeniden açtı,
+        # Stick bağlandı, sonra sunucu kapandı → Stick sunucusuz kaldı ve eşleştirme animasyonuna düştü.
         self.durdur()
         sonuc = subprocess.run(['pkexec', str(YARDIMCI), 'geri'], capture_output=True, text=True)
         self.yaz('[ayar] ' + (sonuc.stdout or sonuc.stderr).strip())
@@ -398,14 +410,14 @@ class Pencere(QMainWindow):
             self.durum('Bluetooth normal', GRI, 'Kulaklık vb. yeniden çalışır. Stick için tekrar Bağlan.')
 
     def closeEvent(self, olay):
-        self.durdur()
-        self.hazir_dosya.unlink(missing_ok=True)
         if self.mod_degisti:
             cevap = QMessageBox.question(
                 self, 'BT Kumanda', 'Bluetooth yalnızca BLE\'de kaldı (kulaklık, hoparlör çalışmaz).\n'
                 'Normale döndüreyim mi?')
             if cevap == QMessageBox.StandardButton.Yes:
                 self.normale_don()
+        self.durdur()
+        self.hazir_dosya.unlink(missing_ok=True)
         olay.accept()
 
 

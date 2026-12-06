@@ -9,7 +9,7 @@ eşleşmiş "kumandasına" kendiliğinden bağlanır.
 
 ## Gerekenler
 
-- Linux, BlueZ (bluetoothd), `btmgmt`, `pkexec` (polkit) ve bir polkit şifre penceresi (KDE/GNOME'da hazır)
+- Linux, BlueZ (bluetoothd), `pkexec` (polkit) ve bir polkit şifre penceresi (KDE/GNOME'da hazır)
 - Python 3, PyQt6, python-dbus, python-gobject
 - Başka bir şey gerekmez: kumanda profili koda gömülü (kendi yazdığımız sade tablo: pil, cihaz bilgisi, tek tuş
   raporu). İstenirse gerçek bir Xiaomi RC'den alınmış `xiaomi-rc-profile.json` "Ayarlar ve kayıt"tan seçilebilir.
@@ -20,8 +20,8 @@ eşleşmiş "kumandasına" kendiliğinden bağlanır.
 python3 bilgisayar/bt_kumanda.py
 ```
 
-1. **Bağlan**: yönetici şifresi bir kez sorulur. Bluetooth yalnızca BLE'ye alınır, sunucu açılır ve 3 dakika eşleşme
-   yayını yapılır.
+1. **Bağlan**: yönetici şifresi bir kez sorulur. Bluetooth yalnızca BLE'ye alınır ve sunucu açılır. Kayıtlı cihaz
+   yoksa (ya da Stick takıldıysa / Bağlan'a ikinci kez basılırsa) 3 dakika "Xiaomi RC" eşleşme yayını da yapılır.
    - **İlk kez:** Stick kurulum sihirbazındaysa kendisi bulur. Kurulu bir Stick'te: Ayarlar → Uzaktan kumandalar ve
      aksesuarlar → Aksesuar ekle → **Xiaomi RC**.
    - **Sonraki seferler:** eşleşmiş Stick birkaç saniye içinde kendisi bağlanır.
@@ -49,8 +49,10 @@ Xiaomi RC.
   bırakıyordu. Eşleşme, şifreleme ve anahtarlar bluetoothd'de kalır. Root gerekmez.
 - `bt_kumanda.py` (PyQt6): sunucuyu alt süreç olarak çalıştırır, tuşları onun girişine yazar, durumu gösterir.
   Ham kayıt: `~/.cache/bt_kumanda.log`.
-- `bt_hazirla.sh` (pkexec ile, root): `btmgmt` ile yalnızca BLE + **çipin gerçek adresi**; sunucu hazır olunca
-  `btmgmt add-adv -c -l -t 180` ile gerçek Mi kumandasına benzeyen eşleşme yayını; `geri` ile normale döndürür.
+- `bt_hazirla.py` (pkexec ile, root): çekirdeğin Bluetooth yönetim kanalına (mgmt) doğrudan konuşur, ek araç
+  gerekmez. Yalnızca BLE + **çipin gerçek adresi**; sunucu hazır olunca 3 dakikalık, gerçek Mi kumandasına benzeyen
+  "sınırlı keşfedilebilir" eşleşme yayını; `geri` ile normale döndürür; `bilgi` (root gerekmez) çip numarası ve
+  ayarlarını yazar.
   Bir kez `/etc/bluetooth/main.conf`'a `JustWorksRepairing = confirm` yazar: Stick yeniden eşleşmek isterse
   bluetoothd reddetmez, ajana sorar (sunucu yalnızca hedef Stick'i onaylar).
 

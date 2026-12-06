@@ -157,10 +157,28 @@ Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.
     çıkmadı, Stick doğrudan **animasyonlu kumanda eşleştirme ekranını** açtı (kumandasız Stick'in gördüğü ekran).
     Bağlan (3 dk yayın) → 11 sn'de onaysız eşleşti, 0x0037 + 0x003c aboneliği, tuşlar gitti. Durdur → Bağlan:
     Stick aynı saniyede eşleşmeden bağlandı, tuşlar gitti. Yani en kötü senaryo dış dosya olmadan çalışıyor.
+- **btmgmt bağımlılığı kalktı (19:30):** `bt_hazirla.sh` yerine `bt_hazirla.py`: çekirdeğin mgmt kanalına
+  (`socket(AF_BLUETOOTH, SOCK_RAW, BTPROTO_HCI)`, `bind((0xFFFF, HCI_CHANNEL_CONTROL=3))`) doğrudan komut: Read Index
+  List 0x0003, Read Info 0x0004 (geçerli ayarlar ofset 13), Set Powered 0x0005, Set SSP 0x000B, Set BR/EDR 0x002A,
+  Set Static Address 0x002B, Add/Remove Advertising 0x003E/0x003F (bayrak 0x01 bağlanabilir | 0x04 sınırlı
+  keşfedilebilir, süre 180). Okuma komutları root istemez (`bt_hazirla.py bilgi`), yazma komutları "izin yok" (0x14).
+  Çekirdek hata kodları Türkçe mesaja çevriliyor. **Tuzak:** BR/EDR kapatılınca çekirdek SSP'yi de kapatıyor, açınca
+  geri açmıyor → `geri` SSP'yi elle açar (yoksa kulaklık gibi klasik cihazların güvenli eşleşmesi bozulur).
+- **Eşleştirme animasyonuna düşme ve eşleşme yayını kuralı (19:45):** Stick, tuş servisi sunmayan bir bilgisayara
+  (sunucu kapalı, ama bir yayın açık) bağlanırsa "kumandam bozuldu" deyip eşleştirme animasyonuna düşüyor ve
+  "yeniden eşleşme" takılmasına giriyor. İki kaynak bulundu: (a) her Bağlan'da açılan 3 dk mgmt eşleşme yayını, sunucu
+  kapandıktan sonra da açık kalıyordu; (b) "normale döndür"de yardımcı sunucudan önce çalışınca, çip açılırken
+  bluetoothd sunucunun D-Bus yayınını yeniden açtı, Stick bağlandı, sonra sunucu kapandı. Çözüm: eşleşme yayını
+  yalnızca gerektiğinde (kayıtlı cihaz yok, Stick takıldı ya da sunucu açıkken tekrar Bağlan); eşleşmiş Stick
+  sunucunun kendi D-Bus yayınıyla bağlanıyor (o yayın sunucuyla birlikte kalkar). "Normale döndür": önce sunucu,
+  sonra yardımcı. Serif denedi: Bağlan → anında; normale döndür (ssp br/edr, animasyon yok) → Bağlan → aynı saniyede.
+  Ayrıca Stick animasyon ekranındayken yalnızca sunucunun D-Bus yayınıyla (mgmt eşleşme yayını olmadan) eşleşti.
+  Kalan küçük risk: eşleşme yayınının açık olduğu 3 dk içinde "normale döndür"e basılırsa şifre sorulurken Stick
+  sunucusuz bilgisayara bağlanabilir.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
-  (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) `btmgmt`
-  bağımlılığını kaldırma (Ubuntu'da yok; mgmt soketi Python'dan) ve tek dosyalık paket; (4) Windows/Mac için Ubuntu
+  (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
+  bağımlılığını kaldırma~~ yapıldı, sırada tek dosyalık paket; (4) Windows/Mac için Ubuntu
   canlı USB tarifi; (5) başka cihaz/adaptörlerde deneme (XDA/Reddit), paylaşılabilir teşhis kaydı.
   Test fikri (Serif): Stick'i sıfırlamadan Xiaomi RC'yi unut + yeniden başlat; Wi-Fi'ı unutturma (ADB emniyet),
   HDMI-CEC'i açıp Philips kumandasıyla doğrula. Bu, fabrika ayarından farklı olarak Android'in HID ezberini silmez.
