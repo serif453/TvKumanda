@@ -56,6 +56,18 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
   onayı** (`AuthenticationCanceled`). Android, dışarıdan gelen kodsuz eşleşmede de onay ister; onaysız eşleşme
   ancak Stick'in kendisi eşleşmeyi başlatırsa (kendiliğinden eşleşme) olur. Gerçek kumandanın eşleşme yayınını
   birebir (sınırlı-keşfedilebilir bayrak, sınıf 000504) ham HCI ile göndermek denenmedi; yedek kumanda geliyor.
+- **Ham HCI ile birebir eşleşme yayını (05:10) — EŞLEŞTİ, ONAYSIZ.** `mi_esles.py` (sohbette verildi, depoda yok):
+  eski tip bağlanabilir ADV_IND, bilgisayarın kendi adresi; veri `02 01 05 | 03 FF 00 0x | 06 08 "MI RC" | 03 02 12 18 |
+  04 0D 04 05 00 | 02 0A 00` (kaydedilen uyandırma sinyalinden FE alanı çıkarılmış; A=FF 00 00, B=FF 00 01,
+  C=ad "Xiaomi RC"), tarama yanıtı "Xiaomi RC", 40 sn'de bir çeşit değişir. xiaomi_rc.py (NoInputNoOutput ajanı) ayrı
+  pencerede açıktı. Stick eşleşmeyi kendisi başlattı, onay sormadı, kurulumda ülke ekranına geçti. Hangi çeşidin
+  tuttuğu not edilmedi (ilk turun içinde).
+  - Ama tuşlar gitmedi: btmon'da Stick hiç `Write Request` (bildirim aboneliği) yapmıyor, `Handle Value Notification`
+    0; Stick bağlanınca HID servisine dokunmuyor (görülen birkaç okuma büyük ihtimalle bilgisayarın kendi istemcisi).
+    Rol: bilgisayar Peripheral (doğru). Program arada birkaç kez yeniden başlatıldı; temiz yeniden eşleşme denemesinde
+    (bilgisayarda bond silindi) Stick eski bağıyla bağlandı, yeni eşleşme olmadı. Sonraki fikirler: Stick'te bond
+    silinmeden temiz eşleşme mümkün değil; gerçek kumanda gelince btmon ile gerçek eşleşme + HID kurulumu kaydedilip
+    karşılaştırılacak (Stick'in HID'i neden açmadığı). Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
 - Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
 
 ## Denenecekler / sonra
