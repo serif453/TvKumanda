@@ -197,6 +197,9 @@ Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı
 - **Sessiz bağlantı süresi (20:25):** sunucu, Stick bağlanıp 6 sn içinde hiç konuşmazsa (`SESSIZ`) bağlantıyı bırakır;
   Stick 30 sn SMP zaman aşımını beklemeden yeniden dener. Normal bağlanmada Stick ilk saniyede konuşuyor (bugünkü
   tüm kayıtlar). Kayıp paket durumunda işe yarayıp yaramadığı henüz görülmedi.
+- **Tek satırla güncelleme (20:25, Serif denedi):** pencere "normale döndür" ile kapatıldı, tek satır yeniden
+  çalıştırıldı (dosya üstüne yazıldı, ayarlar kaldı), Bağlan: Stick kendiliğinden yeniden eşleşti (bluetoothd
+  `JustWorksRepairing = confirm` ile ajana sordu, sunucu onayladı), Stick'te bir şey yapmadan tuşlar gitti.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
