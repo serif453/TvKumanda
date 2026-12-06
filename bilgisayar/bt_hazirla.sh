@@ -11,7 +11,11 @@ ADV_D=03ff000006084d4920524303021218040d040500020a00   # FF 00 00 · "MI RC" · 
 ADV_S=0a095869616f6d69205243                           # tarama yanıtı: "Xiaomi RC"
 SURE=180
 
-ayarlar() { btmgmt info | sed -n 's/.*current settings: //p'; }
+# Çipin numarası sabit değil: uykudan uyanınca USB çip yeniden tanınıp hci0 → hci1 olabiliyor (6 Aralık 18:25).
+IDX=$(btmgmt info 2>/dev/null | sed -n 's/^hci\([0-9]\+\):.*Primary controller.*/\1/p' | head -1)
+IDX=${IDX:-0}
+mgmt() { btmgmt --index "$IDX" "$@"; }
+ayarlar() { mgmt info | sed -n 's/.*current settings: //p' | head -1; }
 
 case "${1:-}" in
   baglan)
@@ -24,32 +28,34 @@ case "${1:-}" in
       grep -qE '^JustWorksRepairing' /etc/bluetooth/main.conf || \
         sed -i '0,/^\[General\]/s//[General]\nJustWorksRepairing = confirm/' /etc/bluetooth/main.conf
       systemctl restart bluetooth
-      for _ in $(seq 20); do btmgmt info 2>/dev/null | grep -q 'current settings:.*powered' && break; sleep 0.5; done
+      for _ in $(seq 20); do mgmt info 2>/dev/null | grep -q 'current settings:.*powered' && break; sleep 0.5; done
       sleep 1
     fi
     s=$(ayarlar)
     if [[ " $s " == *" br/edr "* || " $s " == *" static-addr "* || " $s " != *" powered "* ]]; then
       echo "ADIM: Bluetooth yalnızca BLE'ye alınıyor"
-      btmgmt power off >/dev/null
-      btmgmt bredr off >/dev/null
-      btmgmt static-addr 00:00:00:00:00:00 >/dev/null
-      btmgmt power on >/dev/null
+      for k in "power off" "bredr off" "static-addr 00:00:00:00:00:00" "power on"; do
+        cikti=$(mgmt $k 2>&1) || echo "UYARI: btmgmt $k: $(echo "$cikti" | tail -1)"
+        echo "$cikti" | grep -qiE 'fail|error|invalid|busy|rejected|not supported' && \
+          echo "UYARI: btmgmt $k: $(echo "$cikti" | grep -iE 'fail|error|invalid|busy|rejected|not supported' | tail -1)"
+      done
     fi
     echo "AYAR: $(ayarlar)"
     for _ in $(seq 60); do [ -e "$HAZIR" ] && break; sleep 0.5; done
     [ -e "$HAZIR" ] || { echo "HATA: sunucu hazır olmadı"; exit 1; }
-    btmgmt rm-adv 1 >/dev/null 2>&1
-    if btmgmt add-adv -c -l -t "$SURE" -d "$ADV_D" -s "$ADV_S" 1 >/dev/null; then
+    mgmt rm-adv 1 >/dev/null 2>&1
+    cikti=$(mgmt add-adv -c -l -t "$SURE" -d "$ADV_D" -s "$ADV_S" 1 2>&1)
+    if [ $? -eq 0 ] && ! echo "$cikti" | grep -qiE 'fail|error|invalid|busy|rejected'; then
       echo "YAYIN: $SURE"
     else
-      echo "HATA: eşleşme yayını açılamadı"; exit 1
+      echo "HATA: eşleşme yayını açılamadı: $(echo "$cikti" | tail -2 | tr '\n' ' ')"; exit 1
     fi
     ;;
   geri)
-    btmgmt rm-adv 1 >/dev/null 2>&1
-    btmgmt power off >/dev/null
-    btmgmt bredr on >/dev/null
-    btmgmt power on >/dev/null
+    mgmt rm-adv 1 >/dev/null 2>&1
+    mgmt power off >/dev/null
+    mgmt bredr on >/dev/null
+    mgmt power on >/dev/null
     echo "AYAR: $(ayarlar)"
     ;;
   *) echo "kullanım: $0 baglan <dosya> | geri"; exit 2 ;;

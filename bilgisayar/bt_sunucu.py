@@ -16,7 +16,7 @@ Bu sunucu:
 
 Kullanım: bt_sunucu.py --hedef <Stick adresi> [--profil xiaomi-rc-profile.json] [--tablo]
 Standart girişten komut: up down left right ok back home power vol+ vol- mute play menu status quit
-Standart çıkış (pencere okur): HAZIR, BAGLANIYOR, BAGLANDI (Stick konuşuyor), KOPTU, ABONE, GONDERILDI, DURUM, HATA ...
+Standart çıkış (pencere okur): HAZIR, BLUEZ_YENIDEN (çıkış kodu 3), BAGLANIYOR, BAGLANDI (Stick konuşuyor), KOPTU, ABONE, GONDERILDI, DURUM, HATA ...
 
 Root gerekmez. GPL-3.0, TV Kumanda projesinin parçası.
 """
@@ -25,6 +25,7 @@ import os
 import socket
 import struct
 import sys
+import time
 import uuid as uuidlib
 from pathlib import Path
 
@@ -334,13 +335,22 @@ class Sunucu:
         self.tablo, self.rapor1 = tablo_kur(json.loads(Path(profil_yolu).read_text()))
         self.baglanti = None
         self.dinle = None
+        self.cikis_kodu = 0
 
     def basla(self):
         dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
         bus = dbus.SystemBus()
-        nesneler = dbus.Interface(bus.get_object('org.bluez', '/'),
-                                  'org.freedesktop.DBus.ObjectManager').GetManagedObjects()
-        adaptor_yol = next(p for p, v in nesneler.items() if 'org.bluez.Adapter1' in v)
+        # bluetoothd yeni başlıyorsa (uykudan uyanma) adaptör birkaç saniye geç görünebilir
+        for _ in range(40):
+            try:
+                nesneler = dbus.Interface(bus.get_object('org.bluez', '/'),
+                                          'org.freedesktop.DBus.ObjectManager').GetManagedObjects()
+                adaptor_yol = next(p for p, v in nesneler.items() if 'org.bluez.Adapter1' in v)
+                break
+            except (dbus.exceptions.DBusException, StopIteration):
+                time.sleep(0.5)
+        else:
+            raise SystemExit('HATA Bluetooth adaptörü bulunamadı (bluetoothd çalışıyor mu?)')
         adres = str(nesneler[adaptor_yol]['org.bluez.Adapter1']['Address'])
 
         # ATT kanalı: bluetoothd'den sonra dinlemeye başlayan kazanır
@@ -365,6 +375,10 @@ class Sunucu:
 
         GLib.io_add_watch(sys.stdin.fileno(), GLib.IO_IN | GLib.IO_HUP, self.komut_oku)
         yaz('HAZIR adaptör %s, tablo 0x0001-0x%04x, tuş raporu 0x%04x' % (adres, len(self.tablo), self.rapor1.kol))
+        # bluetoothd yeniden başlarsa (ör. uykudan uyanınca) ATT kanalı, yayın ve ajan ona geçer/kaybolur.
+        # Kendimizi yamamak yerine çıkıyoruz; pencere Bağlan'ı (ayar + yayın + yeni sunucu) yeniden çalıştırır.
+        bus.add_signal_receiver(self.bluez_degisti, signal_name='NameOwnerChanged',
+                                dbus_interface='org.freedesktop.DBus', arg0='org.bluez')
         self.dongu = GLib.MainLoop()
         try:
             self.dongu.run()
@@ -373,6 +387,12 @@ class Sunucu:
                 self.ozellik.Set('org.bluez.Adapter1', 'Alias', self.eski_ad)
             except dbus.exceptions.DBusException:
                 pass
+
+    def bluez_degisti(self, _ad, eski, yeni):
+        if eski and not yeni:
+            yaz('BLUEZ_YENIDEN bluetoothd kapandı (uyku ya da yeniden başlatma)')
+            self.cikis_kodu = 3
+            self.dongu.quit()
 
     def kabul(self, *_):
         sock, (adres, *_) = self.dinle.accept()
@@ -436,6 +456,7 @@ def main():
             print('0x%04x %s %s' % (o.kol, o.tur[::-1].hex(), o.deger.hex()))
         return
     s.basla()
+    sys.exit(s.cikis_kodu)
 
 
 if __name__ == '__main__':

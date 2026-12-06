@@ -263,7 +263,11 @@ class Pencere(QMainWindow):
             if not self.calisiyor():
                 self.durum('İptal edildi', GRI, 'Yönetici şifresi girilmedi.')
         elif kod != 0:
-            self.durum('Hata', KIRMIZI, 'Ayrıntı için "Ayarlar ve kayıt"a bak.')
+            if self.bagli:  # Stick zaten bağlı: yalnızca yeni eşleşme yayını açılamadı
+                self.durum('Bağlı — tuşlar gidiyor', YESIL, 'Uyarı: eşleşme yayını açılamadı (yeni Stick eşleştirmek '
+                           'için gerekir). Ayrıntı "Ayarlar ve kayıt"ta.')
+            else:
+                self.durum('Hata', KIRMIZI, 'Ayrıntı için "Ayarlar ve kayıt"a bak.')
 
     # ---------- sunucu ----------
     def calisiyor(self):
@@ -300,6 +304,8 @@ class Pencere(QMainWindow):
                 self.baglanti_durumu(True)
             elif satir.startswith('KOPTU'):
                 self.baglanti_durumu(False)
+            elif satir.startswith('BLUEZ_YENIDEN'):
+                self.yenile_bekliyor = True
             elif satir.startswith('ESLESME onaylandı'):
                 self.durum('Eşleşiyor…', SARI, 'Stick kumandayı tanıyor.')
             elif satir.startswith('HATA') and not self.bagli:
@@ -319,6 +325,12 @@ class Pencere(QMainWindow):
         self.bagli = False
         self.b_durdur.setEnabled(False)
         self.yaz('Sunucu kapandı.')
+        if getattr(self, 'yenile_bekliyor', False):
+            # Uykudan uyanma: bugün elle yapılan Durdur → Bağlan'ı kendimiz yapıyoruz (şifre bir kez daha sorulur).
+            self.yenile_bekliyor = False
+            self.durum('Bluetooth yeniden başladı', SARI, 'Toparlanıyor… Yönetici şifresi sorulursa gir.')
+            QTimer.singleShot(3000, self.baglan)
+            return
         self.durum('Kapalı', GRI, 'Bağlan\'a basınca yeniden başlar.')
 
     def komut(self, cmd):

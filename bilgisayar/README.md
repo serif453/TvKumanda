@@ -29,7 +29,9 @@ python3 bilgisayar/bt_kumanda.py
    Durum yeşil "Bağlı — tuşlar gidiyor" olunca hazır.
 2. Tuşlar ekrandan ya da klavyeden: oklar, Enter = OK, Backspace/Esc = Geri, H = Ana ekran, +/− = Ses, M = Sessiz,
    Boşluk = Oynat.
-3. Pencere kapanırken Bluetooth'u normale döndürmeyi sorar (kulaklık, hoparlör yalnızca BLE'de çalışmaz).
+3. Bilgisayar uykudan uyanınca (Bluetooth hizmeti yeniden başlar) pencere kendisi yeniden bağlanır; yönetici şifresi
+   bir kez daha sorulur.
+4. Pencere kapanırken Bluetooth'u normale döndürmeyi sorar (kulaklık, hoparlör yalnızca BLE'de çalışmaz).
 
 Yazı yazılamaz: Mi kumandasında klavye yok. Wi-Fi şifresini TV'deki ekran klavyesinde oklarla gir.
 

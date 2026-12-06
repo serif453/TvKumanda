@@ -131,8 +131,16 @@ Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.
 - 18:13 gerçek durum: bilgisayar uykudan uyanınca bluetoothd yeniden başladı (bredr yine açık, yayın düştü, ATT
   kanalı yine bluetoothd'de); sunucu açık göründü ama çalışmadı. Pencerede Durdur → Bağlan ile toparlandı, Stick
   kendisi bağlandı, tuşlar gitti (Serif doğruladı).
+- **Uyku sonrası yenileme (18:30, yapıldı):** sunucu D-Bus'ta `org.bluez` sahibinin kaybolmasını
+  (NameOwnerChanged) görünce `BLUEZ_YENIDEN` yazıp 3 koduyla çıkar; pencere 3 sn sonra Bağlan'ı kendisi yapar
+  (pkexec şifresi bir kez daha sorulur). Sunucu açılışta adaptörü 20 sn'ye kadar bekler. Serif `systemctl restart
+  bluetooth` ile denedi: Stick 6 sn'de geri bağlandı, tuşlar gitti.
+  - Ek tuzak: uykudan uyanınca USB çip yeniden tanınıp **hci0 → hci1** oldu; `btmgmt` varsayılan 0'a gittiği için
+    "Invalid Index" (BLE'ye alma ve eşleşme yayını başarısız, tuşlar yine gitti çünkü sunucu adaptörü D-Bus'tan
+    buluyor). `bt_hazirla.sh` artık birincil denetleyicinin numarasını `btmgmt info`'dan bulup `--index` veriyor.
+  - Stick bağlıyken yalnızca yayın başarısız olursa pencere kırmızı değil yeşil + uyarı gösterir.
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
-  doğrudan bağlanabilsin. Sıra: (0) sunucu bluetoothd yeniden başlamasını fark edip kendini yenilesin (uyku);
+  doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) otomatik cihaz bulma (adres sorulmasın; yayın sırasında bağlanan ilk Xiaomi cihazı); (2) gömülü sade profil
   (dış dosya gerekmesin; bu Stick'in eski ezberi için tüketici raporu yine 0x003b/0x003c'de); (3) `btmgmt`
   bağımlılığını kaldırma (Ubuntu'da yok; mgmt soketi Python'dan) ve tek dosyalık paket; (4) Windows/Mac için Ubuntu
