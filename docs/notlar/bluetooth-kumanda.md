@@ -96,7 +96,7 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
 
 ## BT Kumanda penceresi + kendi GATT sunucumuz (6 Aralık 15:40) — bilgisayar yeniden başlasa da çalışıyor
 
-Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.sh` pkexec yardımcı, `README.md`).
+Kod: `bilgisayar/bt-kumanda.py` (tek dosya: pencere + sunucu + pkexec yardımcı; ilk hali üç ayrı dosyaydı), `README.md`.
 `bilgisayar/**` Android derlemesini tetiklemez (`build.yml` paths-ignore).
 
 - **Asıl sorun (emülatörle):** Stick (Android) tuş raporlarına yalnızca o kumandayla **ilk** eşleşmede abone olur
@@ -175,10 +175,17 @@ Kod: `bilgisayar/` (`bt_kumanda.py` pencere, `bt_sunucu.py` sunucu, `bt_hazirla.
   Ayrıca Stick animasyon ekranındayken yalnızca sunucunun D-Bus yayınıyla (mgmt eşleşme yayını olmadan) eşleşti.
   Kalan küçük risk: eşleşme yayınının açık olduğu 3 dk içinde "normale döndür"e basılırsa şifre sorulurken Stick
   sunucusuz bilgisayara bağlanabilir.
+- **Tek dosya (19:57, yapıldı):** `bilgisayar/bt-kumanda.py` = pencere (GTK 3, PyQt6 yerine; Ubuntu canlı USB'de
+  hazır gelsin diye) + `sunucu` + `hazirla` modları. pkexec `sys.executable bt-kumanda.py hazirla …` çağırır (root
+  kullanıcı klasöründeki dosyayı okuyabilir; AppImage'ta FUSE yüzünden okuyamazdı). dbus/gi isteğe bağlı yükleniyor;
+  eksikse dağıtıma göre (apt/dnf/pacman/zypper) kurulum komutu yazılıyor. Ayarlar `~/.config/tvkumanda/bt-kumanda.json`
+  (eski QSettings'ten devralınır). "Uygulama menüsüne ekle" `.desktop` yazar. Tablolar eski sunucuyla birebir aynı
+  (gömülü ve Xiaomi profili); Serif denedi: Bağlan, oklar, normale döndür (ssp), Bağlan. Eski üç dosya silindi.
+  README'de indirme linki (raw.githubusercontent) ve Ubuntu canlı USB tarifi (denenmedi).
 - **Hedef (Serif, 6 Aralık akşam):** kumandası kayıp, Wi-Fi'sız bir Mi TV Stick / Mi Box sahibi programı indirip
   doğrudan bağlanabilsin. Sıra: (0) ~~uyku sonrası yenileme~~ yapıldı;
   (1) ~~otomatik cihaz bulma~~ yapıldı; (2) ~~gömülü sade profil~~ yapıldı; (3) ~~`btmgmt`
-  bağımlılığını kaldırma~~ yapıldı, sırada tek dosyalık paket; (4) Windows/Mac için Ubuntu
+  bağımlılığını kaldırma~~ ve ~~tek dosya~~ yapıldı; (4) Windows/Mac için Ubuntu
   canlı USB tarifi; (5) başka cihaz/adaptörlerde deneme (XDA/Reddit), paylaşılabilir teşhis kaydı.
   Test fikri (Serif): Stick'i sıfırlamadan Xiaomi RC'yi unut + yeniden başlat; Wi-Fi'ı unutturma (ADB emniyet),
   HDMI-CEC'i açıp Philips kumandasıyla doğrula. Bu, fabrika ayarından farklı olarak Android'in HID ezberini silmez.

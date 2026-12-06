@@ -1,62 +1,78 @@
 # BT Kumanda (Linux bilgisayar)
 
-Kumandası kayıp, Wi-Fi'a da bağlı olmayan bir **Mi TV Stick**'i Linux bilgisayardan Bluetooth kumanda gibi yönetmek
-için küçük bir pencere. Stick Wi-Fi'a bağlandıktan sonra asıl iş TV Kumanda uygulamasına geçer; bu pencere o ilk
-adım (kurulum sihirbazı, Wi-Fi seçimi) ve kumandasız kalınan durumlar içindir. Bilgisayar yeniden başlasa da Stick
-eşleşmiş "kumandasına" kendiliğinden bağlanır.
+Kumandası kayıp, Wi-Fi'a da bağlı olmayan bir **Mi TV Stick**'i (büyük ihtimalle Mi Box'ı da) Linux bilgisayardan
+Bluetooth kumanda gibi yönetmek için tek dosyalık küçük bir program. Bilgisayar gerçek bir "Xiaomi RC" kumandası gibi
+görünür; kumandasız Stick onu kumanda eşleştirme ekranında kendisi bulup sormadan eşleşir. Stick Wi-Fi'a bağlandıktan
+sonra asıl iş TV Kumanda uygulamasına geçer.
 
-> Deneysel. Yalnızca Serif'in bilgisayarında (CachyOS, KDE, BlueZ 5.88, Realtek 0bda:c123) ve Mi TV Stick'te denendi.
+> Deneysel. Yalnızca Serif'in bilgisayarında (CachyOS, KDE, BlueZ 5.88, Realtek 0bda:c123) ve bir Mi TV Stick'te
+> denendi. Başka cihaz ya da bilgisayarda denediysen sonucunu bildirmen çok işe yarar.
 
-## Gerekenler
+## İndir ve çalıştır (Linux)
 
-- Linux, BlueZ (bluetoothd), `pkexec` (polkit) ve bir polkit şifre penceresi (KDE/GNOME'da hazır)
-- Python 3, PyQt6, python-dbus, python-gobject
-- Başka bir şey gerekmez: kumanda profili koda gömülü (kendi yazdığımız sade tablo: pil, cihaz bilgisi, tek tuş
-  raporu). İstenirse gerçek bir Xiaomi RC'den alınmış `xiaomi-rc-profile.json` "Ayarlar ve kayıt"tan seçilebilir.
+1. Dosyayı indir: [bt-kumanda.py](https://raw.githubusercontent.com/serif453/TvKumanda/main/bilgisayar/bt-kumanda.py)
+   (sayfa açılırsa sağ tık → Farklı kaydet).
+2. Terminalde:
+   ```bash
+   python3 ~/İndirilenler/bt-kumanda.py
+   ```
+   (İngilizce sistemde klasör `~/Downloads`.) Eksik paket varsa program kurulum komutunu yazar, ör.
+   `sudo apt install python3-dbus`; onu bir kez çalıştırıp tekrar dene.
+3. Pencerede **Bağlan** → kendi oturum şifren sorulur.
+4. Stick'te kumanda eşleştirme ekranı açıksa birkaç saniyede eşleşir ve durum yeşil "Bağlı — tuşlar gidiyor" olur.
+   Kurulu bir Stick'te: Ayarlar → Uzaktan kumandalar ve aksesuarlar → Aksesuar ekle → **Xiaomi RC**.
+5. İstersen "Ayarlar ve kayıt" → **Uygulama menüsüne ekle**: sonraki seferler menüden açılır.
+
+Gerekenler (masaüstü dağıtımlarında genelde hazır): Python 3, python-gobject + GTK 3, python-dbus, BlueZ, pkexec
+(polkit) ve BLE "çevre birimi" olabilen bir Bluetooth çipi (2015 sonrası çiplerin çoğu).
+
+## Bilgisayarın Windows ise: Ubuntu canlı USB ile (henüz denenmedi)
+
+1. Başka bir bilgisayarda [Ubuntu Desktop](https://ubuntu.com/download/desktop) indir, boş bir USB belleğe yaz
+   (Windows'ta [Rufus](https://rufus.ie) ile). USB'deki her şey silinir.
+2. Bilgisayarı USB'den aç (açılışta F12 / F10 / Esc ile önyükleme menüsü), **Ubuntu'yu dene**. Windows'a dokunulmaz.
+3. Ubuntu'da Firefox ile `bt-kumanda.py`'yi indir, terminalde `python3 ~/Downloads/bt-kumanda.py`.
+4. **Bağlan** (canlı USB'de şifre yok; sorulursa boş bırakıp Enter). Stick eşleşir, kurulumu yap, Wi-Fi'a bağla.
+5. Bilgisayarı kapat, USB'yi çıkar. Canlı USB'de hiçbir şey kalıcı değil; gerek de yok.
 
 ## Kullanım
 
-```bash
-python3 bilgisayar/bt_kumanda.py
-```
-
-1. **Bağlan**: yönetici şifresi bir kez sorulur. Bluetooth yalnızca BLE'ye alınır ve sunucu açılır. Kayıtlı cihaz
-   yoksa (ya da Stick takıldıysa / Bağlan'a ikinci kez basılırsa) 3 dakika "Xiaomi RC" eşleşme yayını da yapılır.
-   - **İlk kez:** Stick kurulum sihirbazındaysa kendisi bulur. Kurulu bir Stick'te: Ayarlar → Uzaktan kumandalar ve
-     aksesuarlar → Aksesuar ekle → **Xiaomi RC**.
-   - **Sonraki seferler:** eşleşmiş Stick birkaç saniye içinde kendisi bağlanır.
-   Durum yeşil "Bağlı — tuşlar gidiyor" olunca hazır.
-2. Tuşlar ekrandan ya da klavyeden: oklar, Enter = OK, Backspace/Esc = Geri, H = Ana ekran, +/− = Ses, M = Sessiz,
-   Boşluk = Oynat.
-3. Bilgisayar uykudan uyanınca (Bluetooth hizmeti yeniden başlar) pencere kendisi yeniden bağlanır; yönetici şifresi
-   bir kez daha sorulur.
-4. Pencere kapanırken Bluetooth'u normale döndürmeyi sorar (kulaklık, hoparlör yalnızca BLE'de çalışmaz).
-
-Yazı yazılamaz: Mi kumandasında klavye yok. Wi-Fi şifresini TV'deki ekran klavyesinde oklarla gir.
-
-**Stick adresi gerekmez:** ilk Bağlan'da adres boşsa pencere eşleşen ilk cihazı bulup kaydeder. Başka bir Stick için
-"Ayarlar ve kayıt" → **Başka cihaz eşleştir**.
+- **Tuşlar:** ekrandan ya da klavyeden: oklar, Enter = OK, Backspace/Esc = Geri, H = Ana ekran, +/− = Ses,
+  M = Sessiz, Boşluk = Oynat.
+- **Stick adresi gerekmez:** adres boşsa ilk eşleşen cihaz kaydedilir. Başka bir Stick için "Ayarlar ve kayıt" →
+  **Başka cihaz eşleştir**.
+- **Eşleşme yayını** (3 dk, "Xiaomi RC"): kayıtlı cihaz yoksa, Stick takıldıysa ya da Bağlan'a ikinci kez basılırsa
+  açılır. Eşleşmiş Stick yeniden bağlanırken gerekmez.
+- **Uyku:** bilgisayar uykudan uyanınca (Bluetooth hizmeti yeniden başlar) pencere kendisi yeniden bağlanır; şifre
+  bir kez daha sorulur.
+- **Kapatırken** Bluetooth'u normale döndürmeyi sorar (çalışırken yalnızca BLE açık; kulaklık, hoparlör çalışmaz).
+- Yazı yazılamaz (Mi kumandasında klavye yok). Wi-Fi şifresini TV'deki ekran klavyesinde oklarla gir.
 
 **Tuşlar gitmiyor, "Bağlanıyor…"da kalıp kopuyor ya da TV'de eşleşme animasyonu var:** Stick yeniden eşleşmek
-istiyor. Stick'te açık bir ayar ekranı varsa Geri ile çık; olmazsa Xiaomi RC'yi Unut, sonra Aksesuar ekle →
-Xiaomi RC.
+istiyor. Bağlan'a bas (eşleşme yayını açılır); Stick'te açık bir ayar ekranı varsa Geri ile çık; olmazsa Xiaomi
+RC'yi Unut, sonra Aksesuar ekle → Xiaomi RC.
+
+Ham kayıt: `~/.cache/bt_kumanda.log`. Ayarlar: `~/.config/tvkumanda/bt-kumanda.json`.
 
 ## Nasıl çalışıyor
 
-- `bt_sunucu.py`: kendi küçük GATT (ATT) sunucumuz. Gömülü sade profili (ya da seçilen profil dosyasını) Stick'in
-  ezberlediği numaralarla sunar, abonelik kutularını (CCCD) hep açık gösterir, tuşları HID tüketici raporu olarak bildirir.
-  BlueZ'in kendi GATT sunucusu abonelikleri yalnızca bellekte tutuyor; yeniden başlayınca Stick tuşları dinlemeyi
-  bırakıyordu. Eşleşme, şifreleme ve anahtarlar bluetoothd'de kalır. Root gerekmez.
-- `bt_kumanda.py` (PyQt6): sunucuyu alt süreç olarak çalıştırır, tuşları onun girişine yazar, durumu gösterir.
-  Ham kayıt: `~/.cache/bt_kumanda.log`.
-- `bt_hazirla.py` (pkexec ile, root): çekirdeğin Bluetooth yönetim kanalına (mgmt) doğrudan konuşur, ek araç
-  gerekmez. Yalnızca BLE + **çipin gerçek adresi**; sunucu hazır olunca 3 dakikalık, gerçek Mi kumandasına benzeyen
-  "sınırlı keşfedilebilir" eşleşme yayını; `geri` ile normale döndürür; `bilgi` (root gerekmez) çip numarası ve
-  ayarlarını yazar.
-  Bir kez `/etc/bluetooth/main.conf`'a `JustWorksRepairing = confirm` yazar: Stick yeniden eşleşmek isterse
-  bluetoothd reddetmez, ajana sorar (sunucu yalnızca hedef Stick'i onaylar).
+Tek dosya, üç mod (pencere diğer ikisini kendisi çağırır):
 
-Ayrıntılı geçmiş ve nedenler: `docs/notlar/bluetooth-kumanda.md`.
+- **Pencere** (`python3 bt-kumanda.py`, GTK 3): sunucuyu alt süreç olarak çalıştırır, tuşları ona yazar, durumu
+  gösterir.
+- **Sunucu** (`bt-kumanda.py sunucu`, root gerekmez): kendi küçük GATT (ATT) sunucumuz. ATT kanalını bluetoothd'den
+  sonra dinler (çekirdek kanalı en son dinleyene verir), koda gömülü sade kumanda tablosunu (pil, cihaz bilgisi, tek
+  tuş raporu) sunar, abonelik kutularını (CCCD) hep açık gösterir, tuşları HID tüketici raporu olarak bildirir. Neden:
+  Stick tuş raporuna yalnızca ilk eşleşmede abone olur; sonra her bağlantıda abonelik kutusunu okuyup "açık" bekler,
+  BlueZ'in kendi GATT sunucusu ise bunu yeniden başlayınca unutur. Eşleşme, şifreleme ve anahtarlar bluetoothd'de
+  kalır. `--profil` ile gerçek bir Xiaomi RC'den alınmış `xiaomi-rc-profile.json` da kullanılabilir.
+- **Yardımcı** (`bt-kumanda.py hazirla …`, pkexec ile root): çekirdeğin Bluetooth yönetim kanalına (mgmt) doğrudan
+  konuşur, ek araç gerekmez. Yalnızca BLE + çipin gerçek adresi; gerektiğinde gerçek Mi kumandasına benzeyen
+  "sınırlı keşfedilebilir" eşleşme yayını; `geri` ile normale döndürür. Bir kez `/etc/bluetooth/main.conf`'a
+  `JustWorksRepairing = confirm` yazar: Stick yeniden eşleşmek isterse bluetoothd reddetmez, ajana sorar (sunucu
+  yalnızca kayıtlı Stick'i onaylar). `hazirla bilgi` root istemez.
+
+Ayrıntılı geçmiş ve nedenler: [docs/notlar/bluetooth-kumanda.md](../docs/notlar/bluetooth-kumanda.md).
 
 ## Lisans
 
