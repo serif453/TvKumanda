@@ -73,7 +73,15 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
     failed" (kernel adresi bilmiyor). `btmgmt add-adv -c -l -d 03ff000006084d4920524303021218040d040500020a00
     -s 0a095869616f6d69205243 1` ile (kernel yönetir, `-l` sınırlı keşfedilebilir bayrağı) eşleşme tamamlandı
     (`Bonded: True`), ama Stick sonra kopup bağlanmayı sürdürdü, tuşlar yine gitmedi. Devam: btmon ile eşleşme sonrası
-    Stick'in GATT trafiği (HID keşfi / CCCD yazımı var mı) ve gerçek kumandanın kaydıyla karşılaştırma. Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
+    Stick'in GATT trafiği (HID keşfi / CCCD yazımı var mı) ve gerçek kumandanın kaydıyla karşılaştırma.
+  - Son tur (06:15): yeni adres (…7E:22) ve eski adres (…7E:21) ile 60/120 sn kayıt: Stick hiç bağlanmadı (kayıt boş).
+    Tahmin: Stick'te …7E:21 eşleşmiş kumanda olarak duruyor → yeni kumanda aramıyor; ya da Stick uykuya geçti.
+  - **Yeni güçlü tahmin (HID neden açılmıyor):** gerçek kumandanın profilinde Google ATVV servisi
+    `ab5e0001-5a21-4f05-bc7d-af01f617b664` var ve Box onun bildirimlerini açmış (CCCD 0100). Google kumanda hizmeti
+    eşleşmeden sonra bu servise "get caps" yazıyor olabilir (Write Command, ab5e0002); emülatör bu yazmaları
+    reddediyor ("Niezaimplementowane polecenie") → cevapsız kalan Stick bağlantıyı kesip yeniden deniyor (görülen
+    döngü). Sonraki denemede btmon'da `Write Command` + ab5e handle'ları aranmalı; gerekirse ATVV caps cevabı
+    taklit edilmeli (Google ATVV belgesi). Not: CachyOS'ta varsayılan kabuk fish; bash komutları için önce `bash`.
 - Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
 
 ## Denenecekler / sonra
