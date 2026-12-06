@@ -50,6 +50,12 @@ Araçlar → Deneysel → "Bluetooth kumanda" üzerinde çalışırken okunur.
   bağlanmadı, eşleşme isteği de gelmedi. **Sonuç:** Stick'in arka plandaki kendiliğinden eşleşmesi telefonun yayınına
   tepki vermiyor (muhtemelen gerçek kumandanın sınırlı-keşfedilebilir bayrağı / sabit adresi gerekiyor; normal
   uygulama veremez). Bu yol kapandı; Serif'e eski Wi-Fi'ı geri getirme ya da yedek kumanda önerildi.
+- Linux bilgisayar (CachyOS, BlueZ, szakalkp-cyber/xiaomi-mibox-bt-remote, 6 Aralık 05:00): Stick klasik Bluetooth'ta
+  `MiTVStick` olarak görünür. Bilgisayar "Xiaomi RC" yayınlarken Stick kendiliğinden bağlanmadı (kısa deneme).
+  Bilgisayardan eşleşme: KeyboardDisplay ile kodlu onay; **NoInputNoOutput ile kodsuz ama yine "Eşleştirilsin mi?"
+  onayı** (`AuthenticationCanceled`). Android, dışarıdan gelen kodsuz eşleşmede de onay ister; onaysız eşleşme
+  ancak Stick'in kendisi eşleşmeyi başlatırsa (kendiliğinden eşleşme) olur. Gerçek kumandanın eşleşme yayınını
+  birebir (sınırlı-keşfedilebilir bayrak, sınıf 000504) ham HCI ile göndermek denenmedi; yedek kumanda geliyor.
 - Araç yine de "Aksesuar ekle"ye ulaşılabilen cihazlarda Wi-Fi'sız kumanda olarak kalıyor (Philips'te tuşlar henüz denenmedi).
 
 ## Denenecekler / sonra
