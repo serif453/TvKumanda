@@ -18,9 +18,11 @@
 package dadb
 
 import org.jetbrains.annotations.TestOnly
+import java.io.IOException
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 
 internal abstract class MessageQueue<V> {
@@ -31,13 +33,30 @@ internal abstract class MessageQueue<V> {
     private val queues = ConcurrentHashMap<Int, ConcurrentHashMap<Int, Queue<V>>>()
     private val openStreams = ConcurrentHashMap<Int, Boolean>().keySet(true)
 
+    /** TV Kumanda eki: okuma bir kez hata verdiyse bağlantı bitmiştir; sonradan gelenler de beklemeden hata alır. */
+    private var failure: Throwable? = null
+
+    /** TV Kumanda eki: gelen mesaj sayısı (hat canlı mı, anlamak için). */
+    private val receivedCount = AtomicLong()
+    val received: Long get() = receivedCount.get()
+
     fun take(localId: Int, command: Int): V {
         while (true) {
             queueLock.lock {
                 poll(localId, command)?.let { return it }
+                failure?.let { throw AdbConnectionLost(it) }
                 readLock.tryLock ({
                     queueLock.unlock()
-                    read()
+                    try {
+                        read()
+                    } catch (t: Throwable) {
+                        // TV Kumanda düzeltmesi: özgün kod hata yolunda kimseyi uyandırmıyordu; bağlantı kopunca
+                        // sırada bekleyen iş parçacıkları (ve tuttukları kilitler) sonsuza kadar takılı kalıyordu
+                        queueLock.lock()
+                        failure = t
+                        queueCond.signalAll()
+                        throw t as? IOException ?: AdbConnectionLost(t)
+                    }
                     queueLock.lock()
                     queueCond.signalAll()
                 }) { queueCond.await() }
@@ -53,6 +72,8 @@ internal abstract class MessageQueue<V> {
     fun stopListening(localId: Int) {
         openStreams.remove(localId)
         queues.remove(localId)
+        // TV Kumanda eki: bu akışı bekleyen varsa kapandığını hemen öğrensin
+        queueLock.lock { queueCond.signalAll() }
     }
 
     @TestOnly
@@ -70,7 +91,7 @@ internal abstract class MessageQueue<V> {
     protected abstract fun isCloseCommand(message: V): Boolean
 
     private fun poll(localId: Int, command: Int): V? {
-        val streamQueues = queues[localId] ?: throw IllegalStateException("Not listening for localId: $localId")
+        val streamQueues = queues[localId] ?: throw AdbStreamClosed(localId)   // TV Kumanda: akış bu arada kapatıldı (özgünü IllegalStateException)
         val message = streamQueues[command]?.poll()
         if (message == null && !openStreams.contains(localId)) {
             throw AdbStreamClosed(localId)
@@ -80,6 +101,7 @@ internal abstract class MessageQueue<V> {
 
     private fun read() {
         val message = readMessage()
+        receivedCount.incrementAndGet()
         val localId = getLocalId(message)
 
         if (isCloseCommand(message)) {

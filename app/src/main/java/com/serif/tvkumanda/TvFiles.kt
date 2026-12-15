@@ -238,6 +238,12 @@ object TvFiles {
         if (free < need + reserve) throw IOException("TV'de yeterli yer yok: ${TvTools.bytes(need)} gerekiyor, ${TvTools.bytes(free)} boş")
     }
 
+    /** Hızlı yolun açık soketi: TV aktarımın ortasında ağdan düşerse [dropFastSocket] ile dışarıdan kapatılır. */
+    @Volatile private var fastSock: java.net.Socket? = null
+
+    /** Ölü hatta takılmış hızlı aktarımı bırakır (gönderme süresiz bekleyebilir). */
+    fun dropFastSocket() { runCatching { fastSock?.close() } }
+
     /** Hızlı yol: TV'de nc dinleyicisi, dosya Wi-Fi üzerinden. Kurulamazsa false döner (hiç veri gitmeden). */
     private fun fastPush(input: java.io.InputStream, size: Long, remote: String, progress: (Float) -> Unit, cancel: Cancel?): Boolean {
         val tv = adb()
@@ -260,6 +266,7 @@ object TvFiles {
             runCatching { sh("pkill -f 'nc -l -p $port'") }
             return false
         }
+        fastSock = sock
         sock.use { s ->
             s.soTimeout = 30_000
             val out = s.getOutputStream()

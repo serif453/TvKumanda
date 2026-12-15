@@ -28,6 +28,15 @@ interface Dadb : AutoCloseable {
 
     fun supportsFeature(feature: String): Boolean
 
+    /** TV Kumanda eki: TV'den bugüne kadar gelen mesaj sayısı; artıyorsa hat canlıdır. */
+    val received: Long
+
+    /**
+     * TV Kumanda eki: bağlantıyı hiçbir kilidi beklemeden, kalıcı olarak keser. Bu bağlantıda takılmış bütün işler
+     * hata alıp çıkar; nesne yeniden kullanılamaz, yenisi oluşturulur.
+     */
+    fun abort()
+
     @Throws(IOException::class)
     fun shell(command: String): AdbShellResponse {
         openShell(command).use { stream ->
@@ -240,7 +249,7 @@ interface Dadb : AutoCloseable {
 
         @JvmStatic
         @JvmOverloads
-        fun create(host: String, port: Int, keyPair: AdbKeyPair? = AdbKeyPair.readDefault(), connectTimeout: Int = 0, socketTimeout: Int = 0, keepAlive: Boolean = false): Dadb = DadbImpl(host, port, keyPair, connectTimeout, socketTimeout, keepAlive = keepAlive)
+        fun create(host: String, port: Int, keyPair: AdbKeyPair? = AdbKeyPair.readDefault(), connectTimeout: Int = 0, socketTimeout: Int = 0, keepAlive: Boolean = false, ackTimeoutMs: Long = 0): Dadb = DadbImpl(host, port, keyPair, connectTimeout, socketTimeout, keepAlive = keepAlive, ackTimeoutMs = ackTimeoutMs)
 
         private fun waitRootOrClose(dadb: Dadb, root: Boolean) {
             while (true) {

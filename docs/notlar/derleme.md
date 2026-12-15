@@ -6,6 +6,8 @@ GitHub Actions derlemesi, imza, hızlandırma ve süre raporu üzerinde çalış
 - Claude oturumlarında Android SDK yok; derleme yalnızca **GitHub Actions**'ta olur (`.github/workflows/build.yml`).
   Saf (Android'siz) kod ve testleri oturumda Kotlin derleyicisiyle (GitHub Releases'tan, JetBrains/kotlin) ve
   `/opt/gradle-*/lib/junit-4.13.2.jar` ile yerelde çalıştırılabilir; `main`'e göndermeden hataları yakalar.
+- Serif'in bilgisayarında SDK ve Gradle 8.7 var (15 Aralık 2026): `testReleaseUnitTest assembleRelease` yerelde de çalışır. İngilizce dil
+  ayarıyla çalıştır (`JAVA_TOOL_OPTIONS="-Duser.language=en"`, `LC_ALL=C.UTF-8`); Türkçede iki ağ testi yanlışlıkla kalıyor.
 - `main`'e her gönderimde: birim testleri (`testReleaseUnitTest`) + imzalı, küçültülmüş (R8) release APK →
   yeni sürüm `v0.N` olarak Releases'a yüklenir. Hata veren derleme numara tüketmez.
 - Sürüm numarası etiketlerden hesaplanır (son etiket + 1). Bu repo 0.96'dan başladı; 0.1–0.95 eski, gizli

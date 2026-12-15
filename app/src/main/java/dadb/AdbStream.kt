@@ -33,7 +33,8 @@ internal class AdbStreamImpl internal constructor(
         private val adbWriter: AdbWriter,
         private val maxPayloadSize: Int,
         private val localId: Int,
-        private val remoteId: Int
+        private val remoteId: Int,
+        private val ackGuard: AckGuard
 ) : AdbStream {
 
     private var isClosed = false
@@ -83,7 +84,7 @@ internal class AdbStreamImpl internal constructor(
         override fun write(source: Buffer, byteCount: Long) {
             var remainingBytes = byteCount
             while (true) {
-                remainingBytes -= writeToBuffer(source, byteCount)
+                remainingBytes -= writeToBuffer(source, remainingBytes)   // TV Kumanda: özgünü byteCount; kalandan fazlasını okuyabiliyordu
                 if (remainingBytes == 0L) return
                 check(remainingBytes > 0L)
             }
@@ -103,6 +104,11 @@ internal class AdbStreamImpl internal constructor(
 
         override fun flush() {
             if (buffer.position() == 0) return
+            // Gönderme de onay da süre sınırı içinde: TV sessizce düştüyse ikisi de takılabilir (bkz. AckGuard)
+            ackGuard.guard { writeAndAwaitAck() }
+        }
+
+        private fun writeAndAwaitAck() {
             adbWriter.writeWrite(localId, remoteId, buffer.array(), 0, buffer.position())
 
             // Cast to prevent NoSuchMethodError when mixing Java versions
@@ -133,8 +139,10 @@ internal class AdbStreamImpl internal constructor(
         if (isClosed) return
         isClosed = true
 
-        adbWriter.writeClose(localId, remoteId)
-
-        messageQueue.stopListening(localId)
+        try {
+            ackGuard.guard { adbWriter.writeClose(localId, remoteId) }
+        } finally {
+            messageQueue.stopListening(localId)
+        }
     }
 }

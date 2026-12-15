@@ -151,6 +151,18 @@ Kumanda sekmesi, cam tasarım, ses çubuğu ve TV seçimi üzerinde çalışırk
     kendiliğinden yeniden bağlanılır (`lostByNetwork`). Kullanıcı "Bağlantıyı kes" derse yeniden bağlanılmaz.
   - `connGen`: her bağlanma denemesinin numarası; eski denemenin geç sonucu yenisinin durumunu ezmez, kullanılmayan bağlantı kapatılır.
   - Hata mesajları sadeleşti (`connError`): yanıt vermedi / ulaşılamadı / kabul etmedi.
+- **ADB donması (15 Aralık 2026, Antigravity incelemesi + Claude):** TV uyuyunca ya da ağdan sessizce düşünce basılan tuş TV'nin
+  onayını (OKAY) kilitleri tutarak sonsuza kadar bekliyordu; nabız da aynı kilitte takıldığı için kopma fark edilmiyor, uygulama
+  kapatılana kadar ADB donuyordu. Çözüm (`DeadLinkTest`):
+  - `TvRemote.dropLink()`: bağlantıyı **kilit almadan** keser (`Dadb.abort`). `connectTo`/`close` kilit ister; ölü hat ihtimali olan
+    her yerde önce `dropLink` çağrılır. Kesilen bağlantı nesnesi yeniden kullanılmaz.
+  - `ping` hiçbir kilidi süresiz beklemez; gönderme de süre sınırının içinde. Süresi dolan iş interrupt edilmez (mesaj ortasında
+    kesilen okuma ADB cevaplarını kaydırır).
+  - `AckGuard`: OKAY beklemesi en fazla 30 sn (yavaş TV depolaması için uzun). Komut çıktısına (WRTE) sınır konmaz: `pm install`,
+    `nc` gibi işler dakikalarca susabilir. Bu yüzden `soTimeout` da kullanılmadı.
+  - `MessageQueue`: okuma hata verince bekleyen herkes uyandırılır (özgün dadb'de uyandırılmıyordu).
+  - Dosya aktarımında nabız susmaz, sabırlıdır: 45 sn boyunca TV'den hiçbir şey (onay bile) gelmezse hat kesilir; aktarım kendisi
+    yeniden bağlanıp bir kez baştan dener (`onLinkLost` çağrılmaz, ikisi çakışır).
 - **Oyun kolu (5 Kasım 2026, Serif'in isteği ve onayladığı önizleme):** "Daha fazla" penceresinde TV ayarları'nın yanında
   "Oyun kolu" kutucuğu → `GamepadPage.kt` (yatay, tam ekran, sistem çubukları gizli, ekran kararmaz). Yön dönüşü için
   `MainActivity` manifestte `configChanges` aldı (yeniden oluşturulmasın; bağlantı ve durum korunur), sayfa kapanınca dikeye döner.

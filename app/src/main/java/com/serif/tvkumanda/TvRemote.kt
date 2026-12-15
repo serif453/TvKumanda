@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.withLock
 
 /**
  * TV ile ADB bağlantısını yönetir.
@@ -21,7 +22,9 @@ import java.util.concurrent.TimeUnit
  */
 class TvRemote(private val context: Context) : RemoteLink {
 
-    private var dadb: Dadb? = null
+    @Volatile private var dadb: Dadb? = null
+    /** Kurulmakta olan bağlantı (TV'de izin onayı bekleniyor olabilir). */
+    @Volatile private var connecting: Dadb? = null
     @Volatile private var fast: AdbStream? = null
     private var host: String = ""
     /** Bağlı TV'nin adresi. */
@@ -48,9 +51,17 @@ class TvRemote(private val context: Context) : RemoteLink {
         close()
         host = ip
         this.port = port
-        val d = Dadb.create(ip, port, keyPair, connectTimeout = CONNECT_TIMEOUT)
+        val d = Dadb.create(ip, port, keyPair, connectTimeout = CONNECT_TIMEOUT, ackTimeoutMs = ACK_TIMEOUT)
         // Model adı ve tuş sunucusunun TV'de hazır olup olmadığı tek komutta öğrenilir
-        val out = d.shell("getprop ro.product.model; [ -f $serverPath ] && echo SERVER_OK").output
+        connecting = d
+        val out = try {
+            d.shell("getprop ro.product.model; [ -f $serverPath ] && echo SERVER_OK").output
+        } catch (e: Exception) {
+            d.abort()
+            throw e
+        } finally {
+            connecting = null
+        }
         val model = out.lineSequence().firstOrNull()?.trim().orEmpty()
         dadb = d
         startFastMode(d, out.contains("SERVER_OK"))
@@ -201,6 +212,8 @@ class TvRemote(private val context: Context) : RemoteLink {
         } catch (e: Exception) {
             // Dosya aktarımı sürerken bağlantı yenilenmez: aktarım aynı bağlantıyı kullanıyor, kapatılırsa ölür
             if (TvFiles.transferring) throw e
+            // Bağlantı bilerek kesildiyse yenisini kesen taraf kurar
+            if (d === dropped) throw e
             reconnect()
             dadb!!.shell(command).output
         }
@@ -230,7 +243,7 @@ class TvRemote(private val context: Context) : RemoteLink {
      * Bu nesnenin açık bağlantısına dokunmaz; aynı ADB anahtarı kullanılır.
      */
     fun oneShot(ip: String, command: String): String =
-        Dadb.create(ip, 5555, keyPair, connectTimeout = CONNECT_TIMEOUT).use { it.shell(command).output }
+        Dadb.create(ip, 5555, keyPair, connectTimeout = CONNECT_TIMEOUT, ackTimeoutMs = ACK_TIMEOUT).use { it.shell(command).output }
 
     /** TV'deki başlatılabilir uygulamaları listeler. Kilit tutmaz, tuş gönderimini bekletmez. */
     override fun listApps(): List<TvApp> {
@@ -239,10 +252,10 @@ class TvRemote(private val context: Context) : RemoteLink {
         return listAppsFromShell()
     }
 
-    private val serverLock = Any()
+    private val serverLock = java.util.concurrent.locks.ReentrantLock()
 
     /** Tuş sunucusuna bir liste komutu gönderip "END" gelene kadar satırları okur (aynı anda tek okuma). */
-    private fun serverLines(cmd: String, timeoutSec: Long = 20): List<String>? = synchronized(serverLock) { serverLinesLocked(cmd, timeoutSec) }
+    private fun serverLines(cmd: String, timeoutSec: Long = 20): List<String>? = serverLock.withLock { serverLinesLocked(cmd, timeoutSec) }
 
     private fun serverLinesLocked(cmd: String, timeoutSec: Long): List<String>? {
         val s = fast ?: return null
@@ -289,31 +302,63 @@ class TvRemote(private val context: Context) : RemoteLink {
     /**
      * Nabız: bağlantı gerçekten canlı mı (birkaç saniye içinde cevap gelmezse false).
      * Hızlı modda TV'deki tuş sunucusuna tek satır gider (TV'de yeni program çalışmaz);
-     * hızlı mod yoksa küçük bir kabuk komutu kullanılır. Kilit tutmaz, tuşları bekletmez.
+     * hızlı mod yoksa ([shellOnly] ile de) küçük bir kabuk komutu kullanılır. Kilit tutmaz, tuşları bekletmez.
+     *
+     * Hiçbir kilidi süresiz beklemez: gönderme de okuma da süre sınırının içindeki ayrı iş parçacığındadır. Eskiden
+     * gönderme dışarıdaydı; TV sessizce düşünce nabzın kendisi takılıyor, kopma hiç fark edilmiyordu.
      */
-    fun ping(timeoutSec: Long = 4): Boolean {
+    fun ping(timeoutSec: Long = 4, shellOnly: Boolean = false): Boolean {
         val d = dadb ?: return false
         val stale = fast
-        if (stale != null) {
-            val ok = synchronized(serverLock) {
-                val s = fast ?: return@synchronized null
-                if (!sendFast("h")) return@synchronized false
-                val task = waiter.submit<Boolean> { s.source.readUtf8Line() == "END" }
-                try { task.get(timeoutSec, TimeUnit.SECONDS) } catch (e: Exception) { task.cancel(true); false }
-            }
-            if (ok == true) return true
-            // Yalnızca tuş sunucusu cevapsız kaldıysa bağlantı kopmuş sayılmaz: asıl ADB yolundan da sorulur.
-            // ADB canlıysa tuş sunucusu arkada yeniden başlatılır (uygulamaya dönüşte cevap karışabiliyordu).
-            val alive = shellPing(d, timeoutSec)
-            if (alive) waiter.submit { runCatching { restartFastMode(stale) } }
-            return alive
+        // Tuş sunucusu başka bir sorguyla meşgulse (ör. uzun uygulama listesi) beklenmez, asıl ADB yolundan sorulur
+        if (stale == null || shellOnly || !serverLock.tryLock(1500, TimeUnit.MILLISECONDS)) return shellPing(d, timeoutSec)
+        val ok = try {
+            fast === stale && timed(timeoutSec) { sendFast("h") && stale.source.readUtf8Line() == "END" }
+        } finally {
+            serverLock.unlock()
         }
-        return shellPing(d, timeoutSec)
+        if (ok) return true
+        // Yalnızca tuş sunucusu cevapsız kaldıysa bağlantı kopmuş sayılmaz: asıl ADB yolundan da sorulur.
+        // ADB canlıysa tuş sunucusu arkada yeniden başlatılır (uygulamaya dönüşte cevap karışabiliyordu).
+        val alive = shellPing(d, timeoutSec)
+        if (alive) waiter.submit { runCatching { restartFastMode(stale) } }
+        return alive
     }
 
-    private fun shellPing(d: Dadb, timeoutSec: Long): Boolean {
-        val task = waiter.submit<Boolean> { d.shell("echo h").output.trim() == "h" }
-        return try { task.get(timeoutSec, TimeUnit.SECONDS) } catch (e: Exception) { task.cancel(true); false }
+    private fun shellPing(d: Dadb, timeoutSec: Long): Boolean = timed(timeoutSec) { d.shell("echo h").output.trim() == "h" }
+
+    /**
+     * [check]'i ayrı iş parçacığında çalıştırır; süre dolarsa ya da hata olursa false. Süresi dolan iş kesilmez
+     * (interrupt yok): ADB mesajının ortasında kesilen okuma, bağlantıdaki bütün cevapları kaydırır.
+     */
+    private fun timed(timeoutSec: Long, check: () -> Boolean): Boolean {
+        val task = waiter.submit<Boolean> { check() }
+        return try { task.get(timeoutSec, TimeUnit.SECONDS) } catch (e: Exception) { false }
+    }
+
+    /**
+     * Dosya aktarımı sürerken sabırlı nabız: hat dolu olduğundan TV geç cevap verebilir. Yalnızca süre boyunca
+     * TV'den hiçbir şey gelmediyse (aktarım onayı bile) kopmuş sayılır; yavaş ama süren aktarım kesilmez.
+     */
+    fun aliveDuringTransfer(): Boolean {
+        val d = dadb ?: return true
+        val before = d.received
+        return shellPing(d, TRANSFER_SILENCE_SEC) || d.received != before
+    }
+
+    /** Bilerek kesilen bağlantı: takılan işler hata alınca kendiliğinden yeniden bağlanmasın (bağlanmayı başlatan ayrı). */
+    @Volatile private var dropped: Dadb? = null
+
+    /**
+     * Bağlantıyı hiçbir kilidi beklemeden keser; cevap bekleyen bütün işler hata alıp çıkar, kilitler açılır.
+     * [connectTo] ve [close] kilit istediği için, ölü hatta takılmış bir tuş varken önce bu çağrılmalı.
+     * [willReconnect] false: yeniden bağlanan ayrı biri yok, sıradaki komut bağlantıyı kendisi yeniler.
+     */
+    fun dropLink(willReconnect: Boolean = true) {
+        val open = dadb
+        val pending = connecting
+        dropped = if (willReconnect) open else null
+        if (open != null || pending != null) waiter.execute { open?.abort(); pending?.abort() }
     }
 
     /** TV'de şu an çalan medya (yardımcı yoksa ya da bir şey çalmıyorsa null). */
@@ -506,7 +551,7 @@ class TvRemote(private val context: Context) : RemoteLink {
         runCatching { fast?.close() }
         fast = null
         runCatching { dadb?.close() }
-        val d = Dadb.create(host, port, keyPair, connectTimeout = CONNECT_TIMEOUT)
+        val d = Dadb.create(host, port, keyPair, connectTimeout = CONNECT_TIMEOUT, ackTimeoutMs = ACK_TIMEOUT)
         dadb = d
         mouseQueue.clear()
         startFastMode(d)
@@ -607,6 +652,12 @@ private val NAME_SKIP = setOf("com", "tv", "android", "app", "apps", "mobile", "
  */
 /** TV'ye ulaşılamazsa bağlanma en fazla bu kadar bekler (eskiden sınırsızdı, "Bağlanıyor…" takılı kalıyordu). */
 private const val CONNECT_TIMEOUT = 5_000
+
+/** TV'nin bir parçayı "aldım" demesi için üst sınır; yavaş depolamada dosya aktarımı kesilmesin diye uzun. */
+private const val ACK_TIMEOUT = 30_000L
+
+/** Aktarım sürerken TV bu kadar saniye hiç ses vermezse bağlantı kopmuş sayılır. */
+private const val TRANSFER_SILENCE_SEC = 45L
 
 private val SLOW_KEYS = setOf(178, 172, 165, 175, 222)
 

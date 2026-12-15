@@ -367,6 +367,7 @@ class MainActivity : ComponentActivity() {
         state = ConnState.CONNECTING
         message = if (method == ConnMethod.ADB) "Bağlanıyor… TV'de izin isterse onayla" else "Bağlanıyor…"
         val link = remote
+        if (link === adb) adb.dropLink()   // ölü hatta takılmış bir iş varsa yeni bağlantıyı bekletmesin
         DiagLog.log("Bağlanılıyor: $ip (${methodLabel()})")
         scope.launch {
             try {
@@ -459,6 +460,7 @@ class MainActivity : ComponentActivity() {
         lostByNetwork = false
         pairing = false
         closeTyping()
+        if (old === adb) adb.dropLink()
         Thread { runCatching { old.close() } }.start()
         if (state == ConnState.CONNECTED) DiagLog.log("Bağlantı kullanıcı tarafından kapatıldı")
         state = ConnState.IDLE
@@ -492,6 +494,7 @@ class MainActivity : ComponentActivity() {
         DiagLog.log("Bağlantı türü değişti: ${methodLabel()}")
         pairing = false
         closeTyping()
+        if (old === adb) adb.dropLink()
         Thread { old.close() }.start()
         state = ConnState.IDLE
         fastMode = false
@@ -563,6 +566,8 @@ class MainActivity : ComponentActivity() {
         if (!WifiNet.available && TvSocket.isLocal(ip)) { onWifiChange(false); return }
         val link = remote
         val gen = ++connGen
+        // Takılmış tuş/komut kilitleri bırakılır; yoksa connectTo() onları sonsuza kadar bekler
+        if (link === adb) adb.dropLink()
         DiagLog.log("$why, yeniden bağlanılıyor: $ip")
         state = ConnState.CONNECTING
         message = "Bağlantı koptu, yeniden bağlanılıyor…"
@@ -587,15 +592,26 @@ class MainActivity : ComponentActivity() {
     /** ADB nabzı: cevap gelmezse bağlantı kopmuş sayılır. */
     private fun checkPulse() {
         if (pulseRunning) return
-        // Dosya aktarımı hattı doldurur, TV nabza geç cevap verir: bu arada sorulmaz (yoksa bağlantı boşuna yenilenip aktarım ölür)
-        if (TvFiles.transferring) return
         pulseRunning = true
+        // Dosya aktarımı hattı doldurur, TV nabza geç cevap verir: bu arada sabırlı sorulur. TV uzun süre hiç ses vermezse
+        // hat kesilir; aktarımın kendisi bağlantıyı toparlayıp bir kez baştan dener (burada yeniden bağlanılmaz, ikisi çakışır)
+        if (TvFiles.transferring) {
+            scope.launch {
+                val alive = withContext(Dispatchers.IO) { runCatching { adb.aliveDuringTransfer() }.getOrDefault(true) }
+                pulseRunning = false
+                if (alive || !TvFiles.transferring || state != ConnState.CONNECTED || method != ConnMethod.ADB) return@launch
+                DiagLog.log("Aktarım sırasında TV cevap vermiyor, bağlantı kesiliyor")
+                adb.dropLink(willReconnect = false)
+                TvFiles.dropFastSocket()
+            }
+            return
+        }
         val gen = connGen
         scope.launch {
             // Tek cevapsızlık kopma sayılmaz (uygulamaya dönüşte Wi-Fi bir an geç uyanabiliyor): 2 sn sonra bir daha sorulur
             val ok = withContext(Dispatchers.IO) {
                 if (runCatching { adb.ping() }.getOrDefault(false) || TvFiles.transferring) true
-                else { Thread.sleep(2000); runCatching { adb.ping() }.getOrDefault(false) }
+                else { Thread.sleep(2000); runCatching { adb.ping(timeoutSec = 3, shellOnly = true) }.getOrDefault(false) }
             }
             pulseRunning = false
             if (ok || TvFiles.transferring || gen != connGen || state != ConnState.CONNECTED || method != ConnMethod.ADB) return@launch
@@ -612,6 +628,7 @@ class MainActivity : ComponentActivity() {
             connGen++
             pairing = false
             closeTyping()
+            if (old === adb) adb.dropLink()
             Thread { runCatching { old.close() } }.start()
             state = ConnState.ERROR
             fastMode = false
@@ -2058,6 +2075,7 @@ class MainActivity : ComponentActivity() {
         slideJob?.cancel()
         CastService.stop(this)
         ccDiscovery?.stop()
+        adb.dropLink()   // ölü hatta takılmış iş, aşağıdaki kapatmaları bekletmesin
         Thread { adb.close(); atv.release(); io.close(); castClient.close(); mediaServer.stop(); castIo.close() }.start()
     }
 }

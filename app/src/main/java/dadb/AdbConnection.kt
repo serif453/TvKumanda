@@ -33,21 +33,27 @@ internal class AdbConnection internal constructor(
         private val closeable: Closeable?,
         private val supportedFeatures: Set<String>,
         private val version: Int,
-        private val maxPayloadSize: Int
+        private val maxPayloadSize: Int,
+        private val ackGuard: AckGuard
 ) : AutoCloseable {
 
     private val random = Random()
     private val messageQueue = AdbMessageQueue(adbReader)
+
+    /** TV'den bugüne kadar gelen mesaj sayısı. */
+    val received: Long get() = messageQueue.received
 
     @Throws(IOException::class)
     fun open(destination: String): AdbStream {
         val localId = newId()
         messageQueue.startListening(localId)
         try {
-            adbWriter.writeOpen(localId, destination)
-            val message = messageQueue.take(localId, Constants.CMD_OKAY)
+            val message = ackGuard.guard {
+                adbWriter.writeOpen(localId, destination)
+                messageQueue.take(localId, Constants.CMD_OKAY)
+            }
             val remoteId = message.arg0
-            return AdbStreamImpl(messageQueue, adbWriter, maxPayloadSize, localId, remoteId)
+            return AdbStreamImpl(messageQueue, adbWriter, maxPayloadSize, localId, remoteId, ackGuard)
         } catch (e: Throwable) {
             messageQueue.stopListening(localId)
             throw e
@@ -77,18 +83,18 @@ internal class AdbConnection internal constructor(
 
     companion object {
 
-        fun connect(socket: Socket, keyPair: AdbKeyPair? = null): AdbConnection {
+        fun connect(socket: Socket, keyPair: AdbKeyPair?, ackGuard: AckGuard): AdbConnection {
             val source = socket.source()
             val sink = socket.sink()
-            return connect(source, sink, keyPair, socket)
+            return connect(source, sink, keyPair, socket, ackGuard)
         }
 
-        private fun connect(source: Source, sink: Sink, keyPair: AdbKeyPair? = null, closeable: Closeable? = null): AdbConnection {
+        private fun connect(source: Source, sink: Sink, keyPair: AdbKeyPair?, closeable: Closeable?, ackGuard: AckGuard): AdbConnection {
             val adbReader = AdbReader(source)
             val adbWriter = AdbWriter(sink)
 
             try {
-                return connect(adbReader, adbWriter, keyPair, closeable)
+                return connect(adbReader, adbWriter, keyPair, closeable, ackGuard)
             } catch (t: Throwable) {
                 adbReader.close()
                 adbWriter.close()
@@ -96,7 +102,7 @@ internal class AdbConnection internal constructor(
             }
         }
 
-        private fun connect(adbReader: AdbReader, adbWriter: AdbWriter, keyPair: AdbKeyPair?, closeable: Closeable?): AdbConnection {
+        private fun connect(adbReader: AdbReader, adbWriter: AdbWriter, keyPair: AdbKeyPair?, closeable: Closeable?, ackGuard: AckGuard): AdbConnection {
             adbWriter.writeConnect()
 
             var message = adbReader.readMessage()
@@ -121,7 +127,7 @@ internal class AdbConnection internal constructor(
             val version = message.arg0
             val maxPayloadSize = message.arg1
 
-            return AdbConnection(adbReader, adbWriter, closeable, connectionString.features, version, maxPayloadSize)
+            return AdbConnection(adbReader, adbWriter, closeable, connectionString.features, version, maxPayloadSize, ackGuard)
         }
 
         // ie: "device::ro.product.name=sdk_gphone_x86;ro.product.model=Android SDK built for x86;ro.product.device=generic_x86;features=fixed_push_symlink_timestamp,apex,fixed_push_mkdir,stat_v2,abb_exec,cmd,abb,shell_v2"

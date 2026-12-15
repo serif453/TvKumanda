@@ -30,6 +30,7 @@ internal class DadbImpl @Throws(IllegalArgumentException::class) constructor(
         private val connectTimeout: Int = 0,
         private val socketTimeout: Int = 0,
         private val keepAlive: Boolean = false,
+        ackTimeoutMs: Long = 0,
 ) : Dadb {
 
     init {
@@ -49,7 +50,20 @@ internal class DadbImpl @Throws(IllegalArgumentException::class) constructor(
     }
 
 
-    private var connection: Pair<AdbConnection, Socket>? = null
+    @Volatile private var connection: Pair<AdbConnection, Socket>? = null
+
+    /** Kurulmakta olan bağlantının soketi (TV'de izin onayı beklenirken de kesilebilsin). */
+    @Volatile private var opening: Socket? = null
+    @Volatile private var aborted = false
+    private val ackGuard = AckGuard(ackTimeoutMs) { abort() }
+
+    override val received: Long get() = connection?.first?.received ?: 0
+
+    override fun abort() {
+        aborted = true
+        runCatching { opening?.close() }
+        runCatching { connection?.second?.close() }
+    }
 
     override fun open(destination: String) = connection().open(destination)
 
@@ -69,6 +83,7 @@ internal class DadbImpl @Throws(IllegalArgumentException::class) constructor(
 
     @Synchronized
     private fun connection(): AdbConnection {
+        if (aborted) throw AdbConnectionLost(null)
         var connection = connection
         if (connection == null || connection.second.isClosed) {
             connection = newConnection()
@@ -81,14 +96,24 @@ internal class DadbImpl @Throws(IllegalArgumentException::class) constructor(
         val socketAddress = InetSocketAddress(host, port)
         // TV Kumanda: ev ağı adreslerine Wi-Fi üzerinden gidilir (mobil veriye kaymasın)
         val socket = com.serif.tvkumanda.TvSocket.create(host)
-        socket.soTimeout = socketTimeout
-        // TV Kumanda: küçük mesajlar (tuş, fare) biriktirilmeden hemen gitsin (Nagle kapalı)
-        socket.tcpNoDelay = true
-        socket.connect(socketAddress, connectTimeout)
-        if (keepAlive) {
-            socket.keepAlive = true
+        opening = socket
+        try {
+            if (aborted) throw AdbConnectionLost(null)
+            socket.soTimeout = socketTimeout
+            // TV Kumanda: küçük mesajlar (tuş, fare) biriktirilmeden hemen gitsin (Nagle kapalı)
+            socket.tcpNoDelay = true
+            socket.connect(socketAddress, connectTimeout)
+            if (keepAlive) {
+                socket.keepAlive = true
+            }
+            val pair = AdbConnection.connect(socket, keyPair, ackGuard) to socket
+            connection = pair   // "opening" boşalmadan yazılır: abort() arada soketi kaçırmasın
+            return pair
+        } catch (t: Throwable) {
+            runCatching { socket.close() }   // TV Kumanda: başarısız denemede soket açık kalıyordu
+            throw t
+        } finally {
+            opening = null
         }
-        val adbConnection = AdbConnection.connect(socket, keyPair)
-        return adbConnection to socket
     }
 }
