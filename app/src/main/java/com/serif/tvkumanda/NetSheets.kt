@@ -565,7 +565,7 @@ internal object AllTvSender {
                     link.key(cmd.key)
                     Thread.sleep(300)   // tuş TV'ye ulaşmadan bağlantı kapanmasın
                 } finally {
-                    runCatching { link.close() }
+                    runCatching { link.release() }   // close() yazma iş parçacığını açık bırakıyordu
                 }
             }
         }

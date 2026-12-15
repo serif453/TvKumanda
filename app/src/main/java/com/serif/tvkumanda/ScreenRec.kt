@@ -103,11 +103,12 @@ object ScreenRec {
     fun pull(dst: File) {
         val d = TvTools.adb ?: throw IllegalStateException("Önce TV'ye ADB ile bağlan")
         d.pull(REMOTE, dst)
-        runCatching { sh("rm -f $REMOTE $LOG") }
         if (!dst.exists() || dst.length() == 0L) {
             dst.delete()
             throw IOException("Kayıt boş çıktı (korumalı içerik ya da TV kodlayıcısı sorunu olabilir)")
         }
+        // TV'deki kopya ancak telefondaki sağlamsa silinir
+        runCatching { sh("rm -f $REMOTE $LOG") }
     }
 
     /** TV'deki bitmemiş ya da alınmamış kaydı siler. */

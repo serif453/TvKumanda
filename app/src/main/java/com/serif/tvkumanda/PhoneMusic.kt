@@ -107,7 +107,8 @@ object PhonePlayer {
             }
             p.setOnCompletionListener { if (mp === p) next(auto = true) }
             p.setOnErrorListener { _, _, _ ->
-                if (mp === p) { playing = false; error = "Bu şarkı çalınamadı" }
+                // Hatadan sonra oynatıcı kullanılamaz; prepared kalırsa ona verilen ilk komut uygulamayı çökertir
+                if (mp === p) { prepared = false; playing = false; error = "Bu şarkı çalınamadı" }
                 true
             }
             p.prepareAsync()
@@ -120,7 +121,7 @@ object PhonePlayer {
 
     fun toggle() {
         val p = mp ?: return
-        if (!prepared) return
+        if (!prepared) { if (error != null) start(index); return }   // hata sonrası "çal": şarkı baştan denenir
         if (p.isPlaying) { p.pause(); playing = false }
         else if (requestFocus()) { p.start(); playing = true }
     }

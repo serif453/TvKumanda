@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 
 /**
@@ -137,9 +138,17 @@ class TimerReceiver : BroadcastReceiver() {
         val ip = intent.getStringExtra("ip") ?: return
         val action = intent.action
         val done = goAsync()
+        // Android işlemciyi yalnızca onReceive() süresince uyanık tutmaya söz verir; komut bundan uzun sürer
+        val lock = runCatching {
+            app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TvKumanda:zamanlayici")
+                .apply { setReferenceCounted(false); acquire(30_000L) }
+        }.getOrNull()
         Thread {
             try {
                 DiagLog.init(app.filesDir)
+                // Uygulama kapalıyken alarm çalınca Wi-Fi'a bağlama kurulmamış olur; uykudan uyanan Wi-Fi birkaç saniye beklenir
+                WifiNet.init(app)
+                for (i in 0 until 10) { if (WifiNet.available) break; Thread.sleep(500) }
                 val tv = PhoneTimers.savedTv(app, ip)
                 when (action) {
                     PhoneTimers.ACTION_SLEEP -> {
@@ -156,6 +165,7 @@ class TimerReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 runCatching { DiagLog.log("Zamanlayıcı hatası: ${e.javaClass.simpleName}: ${e.message.orEmpty()}") }
             } finally {
+                runCatching { lock?.release() }
                 done.finish()
             }
         }.start()

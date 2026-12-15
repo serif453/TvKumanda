@@ -14,15 +14,21 @@ object TvWatcher {
 
     private fun adb(): TvRemote = TvTools.adb ?: throw IllegalStateException("Önce TV'ye ADB ile bağlan")
 
+    /**
+     * Numaranın sahibi gerçekten nöbetçi mi. TV yeniden başlayınca aynı numara başka bir programa verilebiliyor;
+     * yalnızca numaraya bakınca durmuş nöbetçi çalışıyor sanılıyordu.
+     */
+    internal fun isWatcher(cmdline: String) = cmdline.contains(MAIN_CLASS)
+
     fun read(): Status {
         val out = adb().shell(
             "cat $CONF 2>/dev/null; echo '#--#'; cat $STATE 2>/dev/null; echo '#--#'; " +
-                "p=\$(sed -n 's/^pid=//p' $STATE 2>/dev/null); [ -n \"\$p\" ] && [ -d /proc/\$p ] && echo alive"
+                "p=\$(sed -n 's/^pid=//p' $STATE 2>/dev/null); [ -n \"\$p\" ] && cat /proc/\$p/cmdline 2>/dev/null"
         )
         val parts = out.split("#--#")
         val config = WatcherConfig.parse(parts.getOrElse(0) { "" })
         val state = WatcherState.parse(parts.getOrElse(1) { "" })
-        val running = parts.getOrElse(2) { "" }.contains("alive") && state?.running == true
+        val running = isWatcher(parts.getOrElse(2) { "" }) && state?.running == true
         return Status(config, state, running)
     }
 

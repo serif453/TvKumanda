@@ -55,6 +55,8 @@ internal fun ScreenRecTool() {
     var result by remember { mutableStateOf<ToolResult?>(null) }
 
     fun pull() {
+        // Durdur ile kendiliğinden bitiş üst üste gelebilir: ikinci çekme, TV'den silinmiş kaydın telefondaki tek kopyasını silerdi
+        if (phase != RecPhase.RECORDING && phase != RecPhase.ON_TV) return
         phase = RecPhase.PULLING; result = null; saved = false
         run {
             val dir = File(context.cacheDir, "rec").apply { mkdirs() }
@@ -62,7 +64,13 @@ internal fun ScreenRecTool() {
             val f = File(dir, ScreenRec.fileName(System.currentTimeMillis()))
             io { ScreenRec.pull(f) }
                 .onSuccess { file = f; phase = RecPhase.SAVED }
-                .onFailure { result = ToolResult(false, errorText(it)); phase = RecPhase.IDLE }
+                .onFailure {
+                    result = ToolResult(false, errorText(it))
+                    // Kayıt TV'de duruyorsa yeniden alınabilsin
+                    val left = io { ScreenRec.status() }.getOrNull()?.bytes ?: 0L
+                    tvBytes = left
+                    phase = if (left > 0) RecPhase.ON_TV else RecPhase.IDLE
+                }
         }
     }
 

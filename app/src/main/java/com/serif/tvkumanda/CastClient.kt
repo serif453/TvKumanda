@@ -37,13 +37,15 @@ class CastClient {
     )
 
     @Volatile var onStatus: ((Status) -> Unit)? = null
+    /** TV'deki oynatıcı kapandı (TV'den çıkıldı, başka uygulama açıldı); bağlantı duruyor. [stopApp] sonrasında çağrılmaz. */
+    @Volatile var onAppClosed: (() -> Unit)? = null
     @Volatile var onClosed: ((String) -> Unit)? = null
     /** Chromecast ses düzeyi (0..1) değiştiğinde çağrılır. */
     @Volatile var onVolume: ((Float) -> Unit)? = null
 
     private var socket: SSLSocket? = null
     private var out: OutputStream? = null
-    private var transportId: String? = null
+    @Volatile private var transportId: String? = null
     /** TV'de açılan oynatıcı oturumu (kapatmak için). */
     @Volatile private var appSessionId: String? = null
     @Volatile private var mediaSessionId = 0
@@ -128,12 +130,13 @@ class CastClient {
     fun stopApp() {
         runCatching { if (mediaSessionId != 0) mediaCommand("STOP") }
         val sid = appSessionId
-        if (sid != null) {
-            runCatching { send(RECEIVER, NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", sid).put("requestId", nextId())) }
-        }
+        // Önce unutulur: TV'nin "kapandı" bildirimi bizim kapatmamızla karışmasın
         transportId = null
         appSessionId = null
         mediaSessionId = 0
+        if (sid != null) {
+            runCatching { send(RECEIVER, NS_RECEIVER, JSONObject().put("type", "STOP").put("sessionId", sid).put("requestId", nextId())) }
+        }
     }
     fun seek(seconds: Double) = mediaCommand("SEEK", JSONObject().put("currentTime", seconds))
 
@@ -261,17 +264,29 @@ class CastClient {
         when (json.optString("type")) {
             "PING" -> runCatching { send(m.str(2), NS_HEARTBEAT, JSONObject().put("type", "PONG")) }
             "PONG" -> lastPong = System.currentTimeMillis()
-            "CLOSE" -> if (m.str(2) == transportId) { transportId = null; mediaSessionId = 0 }
+            "CLOSE" -> if (m.str(2) == transportId) appClosed()
         }
         lastPong = System.currentTimeMillis()
         if (ns == NS_MEDIA && json.optString("type") == "MEDIA_STATUS") handleMediaStatus(json)
         if (json.optString("type") == "RECEIVER_STATUS") {
+            // Bazı TV'ler CLOSE göndermeden yalnızca uygulama listesini günceller
+            val sid = appSessionId
+            if (transportId != null && sid != null && appGone(json, sid)) appClosed()
             json.optJSONObject("status")?.optJSONObject("volume")?.let { v ->
                 if (v.has("level")) onVolume?.invoke(v.optDouble("level", 0.0).toFloat())
             }
         }
         val id = json.optInt("requestId", 0)
         if (id != 0) synchronized(waiters) { waiters[id] }?.complete(json)
+    }
+
+    private fun appClosed() {
+        transportId = null
+        appSessionId = null
+        mediaSessionId = 0
+        // Yükleme sürüyorsa 20 sn boşuna beklenmesin
+        synchronized(waiters) { waiters.values.toList() }.forEach { it.completeExceptionally(IOException("TV'deki oynatıcı kapandı")) }
+        onAppClosed?.invoke()
     }
 
     private fun handleMediaStatus(json: JSONObject) {
@@ -298,6 +313,13 @@ class CastClient {
     }
 
     companion object {
+        /** RECEIVER_STATUS bildiriminde [sessionId] oturumu artık yok mu (uygulama listesi boşsa alan hiç gelmez). */
+        internal fun appGone(receiverStatus: JSONObject, sessionId: String): Boolean {
+            val status = receiverStatus.optJSONObject("status") ?: return false
+            val apps = status.optJSONArray("applications") ?: return true
+            return (0 until apps.length()).none { apps.optJSONObject(it)?.optString("sessionId") == sessionId }
+        }
+
         const val PORT = 8009
         const val APP_ID = "CC1AD845"   // Default Media Receiver
         const val SENDER = "sender-0"

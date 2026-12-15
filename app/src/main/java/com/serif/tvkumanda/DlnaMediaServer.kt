@@ -77,8 +77,9 @@ class DlnaMediaServer(private val context: Context, private val library: MediaLi
     fun stop() {
         if (!running) return
         running = false
-        runCatching { notify("ssdp:byebye") }
-        runCatching { ssdp?.close() }
+        // Veda duyurusu ağ işi: Durdur'a basılan ana iş parçacığında Android izin vermiyor, TV'ye hiç gitmiyordu
+        val s = ssdp
+        Thread({ runCatching { notify("ssdp:byebye", s) }; runCatching { s?.close() } }, "dlna-veda").apply { isDaemon = true }.start()
         runCatching { http?.close() }
         ssdp = null; http = null; port = 0
     }
@@ -132,9 +133,9 @@ class DlnaMediaServer(private val context: Context, private val library: MediaLi
         }
     }
 
-    private fun notify(nts: String) {
+    private fun notify(nts: String, via: MulticastSocket? = ssdp) {
         val group = InetAddress.getByName(SSDP_ADDR)
-        val s = ssdp ?: return
+        val s = via ?: return
         for (t in types) {
             val msg = buildString {
                 append("NOTIFY * HTTP/1.1\r\nHOST: $SSDP_ADDR:1900\r\n")
@@ -503,10 +504,10 @@ class DlnaMediaServer(private val context: Context, private val library: MediaLi
         if (!DlnaServerPrefs.thumbnails(context)) return notFound(out)
         val (kind, rest) = parseMediaPath(path, "/t/") ?: return notFound(out)
         val id = rest.substringBefore('_').toLongOrNull() ?: return notFound(out)
-        val albumId = rest.substringAfter('_', "0").toLongOrNull() ?: 0
+        // Dosyanın kendisi gibi küçük resmi de yalnızca paylaşılan klasörlerden verilir
+        val item = sharedItem(kind, id) ?: return notFound(out)
         val key = "$kind:$id"
         val bytes = thumbCache.get(key) ?: run {
-            val item = MediaItem(id, ContentUris.withAppendedId(baseUri(kind), id), "", "", "", kind, albumId = albumId)
             val bmp = library.thumbnail(item, 320) ?: return notFound(out)
             ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
                 .also { thumbCache.put(key, it) }

@@ -138,6 +138,7 @@ class MainActivity : ComponentActivity() {
     private var slideJob: Job? = null
     // Kaldığın yerden devam (video)
     private var currentUri: android.net.Uri? = null
+    private var currentMime: String? = null
     private var autoAdvancing = false
     // Altyazı (videoya göre hatırlanır)
     private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -259,6 +260,7 @@ class MainActivity : ComponentActivity() {
         setupMediaSession()
         CastService.controller = { a -> runOnUiThread { onNotificationAction(a) } }
         castClient.onStatus = { st -> runOnUiThread { onCastStatus(st) } }
+        castClient.onAppClosed = { runOnUiThread { onCastAppClosed() } }
         castClient.onClosed = { reason -> runOnUiThread { onCastClosed(reason) } }
         castClient.onVolume = { v -> runOnUiThread { castVolumeKnown = v; if (cast.phase != CastPhase.NONE) cast = cast.copy(volume = v) } }
         prefs = getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
@@ -982,6 +984,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         currentUri = uri
+        currentMime = knownMime
         // TV'de müzik başlıyorsa telefonda çalan müzik susar (iki yerden aynı anda çalmasın)
         if (kind == MediaKind.MUSIC) PhonePlayer.stop()
         askNotificationPermissionOnce()
@@ -1132,16 +1135,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun releaseMediaSession(ms: android.media.session.MediaSession) {
+        if (!ms.isActive) return
+        // Etkin kalırsa telefonun ses tuşları yayın bittikten sonra da TV'ye gider
+        ms.setPlaybackState(android.media.session.PlaybackState.Builder()
+            .setState(android.media.session.PlaybackState.STATE_STOPPED, 0, 0f).build())
+        ms.isActive = false
+    }
+
     /** Oynatıcı durumunu bildirime ve kilit ekranına yansıtır. */
     private fun syncMediaSession(c: CastUi) {
         val ms = mediaSession ?: return
         if (c.phase == CastPhase.NONE) {
-            ms.isActive = false
+            releaseMediaSession(ms)
             notifKey = ""
             return
         }
         // Bitti/hata: bildirim kaldırılır (yayın sürmüyor)
         if (c.phase == CastPhase.ENDED || c.phase == CastPhase.ERROR) {
+            releaseMediaSession(ms)
             notifKey = ""
             CastService.stop(this)
             return
@@ -1150,7 +1162,6 @@ class MainActivity : ComponentActivity() {
         val state = when (c.phase) {
             CastPhase.PLAYING -> android.media.session.PlaybackState.STATE_PLAYING
             CastPhase.PAUSED -> android.media.session.PlaybackState.STATE_PAUSED
-            CastPhase.ENDED, CastPhase.ERROR -> android.media.session.PlaybackState.STATE_STOPPED
             else -> android.media.session.PlaybackState.STATE_BUFFERING
         }
         var actions = android.media.session.PlaybackState.ACTION_STOP
@@ -1802,6 +1813,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** TV'deki oynatıcı TV'den kapatıldı ya da yerini başka uygulama aldı: yayın bitti. */
+    private fun onCastAppClosed() {
+        if (cast.route != CastRoute.CHROMECAST) return
+        if (cast.phase != CastPhase.PLAYING && cast.phase != CastPhase.PAUSED && cast.phase != CastPhase.BUFFERING) return
+        saveResumePosition()
+        slideshow = false
+        slideJob?.cancel()
+        castPollJob?.cancel()
+        cast = cast.copy(phase = CastPhase.ENDED, slideshow = false)   // bildirim ve ses tuşları: syncMediaSession
+        DiagLog.log("TV'deki oynatıcı kapandı, yayın bitti")
+    }
+
+    /** Oynatıcı kapandıktan ya da hatadan sonra "oynat": aynı dosya kaldığı yerden yeniden gönderilir. */
+    private fun replayCurrent(): Boolean {
+        val uri = currentUri ?: cast.item?.uri ?: return false
+        val at = cast.position.takeIf { cast.kind != MediaKind.PHOTO && (cast.duration <= 0 || it < cast.duration - 5) } ?: 0.0
+        castMedia(uri, cast.kind, cast.title, currentMime ?: cast.item?.mime, startAt = at, askResume = false, route = cast.route)
+        return true
+    }
+
     private fun onCastClosed(reason: String) {
         castPollJob?.cancel()
         CastService.stop(this)
@@ -1813,6 +1844,8 @@ class MainActivity : ComponentActivity() {
 
     private fun castToggle() {
         val playing = cast.phase == CastPhase.PLAYING || cast.phase == CastPhase.BUFFERING
+        val playerGone = cast.route == CastRoute.CHROMECAST && !castClient.hasReceiver
+        if ((cast.phase == CastPhase.ERROR || (cast.phase == CastPhase.ENDED && playerGone)) && replayCurrent()) return
         if (cast.phase == CastPhase.ENDED) { castSeek(0.0); return }
         cast = cast.copy(phase = if (playing) CastPhase.PAUSED else CastPhase.PLAYING)
         castCommand({ if (playing) pause() else play() }, { d -> if (playing) pause(d) else play(d) })

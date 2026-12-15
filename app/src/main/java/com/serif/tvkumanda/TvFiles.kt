@@ -436,13 +436,27 @@ object TvFiles {
 
     const val TV_DOWNLOAD = "/sdcard/Download"
 
+    private fun namesIn(dir: String): List<String> = sh("ls -a ${q("$dir/")} 2>/dev/null").lines().map { it.trimEnd('\r') }
+
+    /**
+     * Klasörde aynı adlı dosya varsa üzerine yazılmasın diye boş bir ad bulur: "film.mp4" → "film (1).mp4".
+     * TV depolaması büyük/küçük harf ayırmaz, karşılaştırma da ayırmaz.
+     */
+    internal fun freeName(name: String, taken: Collection<String>): String {
+        val used = taken.mapTo(HashSet()) { it.lowercase(java.util.Locale.ROOT) }
+        if (name.lowercase(java.util.Locale.ROOT) !in used) return name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        return generateSequence(1) { it + 1 }.map { "${name.substring(0, dot)} ($it)${name.substring(dot)}" }
+            .first { it.lowercase(java.util.Locale.ROOT) !in used }
+    }
+
     /** Seçilen dosyaları TV'deki [dest] klasörüne (varsayılan Download) gönderir. Durdurulursa yarım dosya silinir. */
     fun sendFiles(context: Context, uris: List<Uri>, stage: (String) -> Unit, progress: (Float) -> Unit, dest: String = TV_DOWNLOAD, cancel: Cancel? = null) {
         val sizes = uris.map { sizeOf(context, it).coerceAtLeast(0) }
         val total = sizes.sum().coerceAtLeast(1)
         var done = 0L
         uris.forEachIndexed { i, u ->
-            val name = displayName(context, u).replace("/", "_")
+            val name = freeName(displayName(context, u).replace("/", "_"), namesIn(dest))
             stage(if (uris.size > 1) "Gönderiliyor (${i + 1}/${uris.size}): $name" else "Gönderiliyor: $name")
             val start = done
             pushStream({ context.contentResolver.openInputStream(u)!! }, sizes[i], "$dest/$name", { fr -> progress(((start + fr * sizes[i]) / total).toFloat()) }, cancel)
@@ -496,13 +510,15 @@ object TvFiles {
     fun downloadLinkToTv(url: String, dest: String, stage: (String) -> Unit, progress: (Float) -> Unit, cancel: Cancel?): String {
         stage("Bağlanılıyor…")
         val dl = openLink(url)
+        val name: String
         try {
             stage("İndiriliyor: ${dl.name}")
             if (dl.size <= 0) progress(-1f)
-            pushStream(linkOpener(url, dl), if (dl.size > 0) dl.size else -1, "$dest/${dl.name}", progress, cancel)
+            name = freeName(dl.name, namesIn(dest))
+            pushStream(linkOpener(url, dl), if (dl.size > 0) dl.size else -1, "$dest/$name", progress, cancel)
         } finally { dl.conn.disconnect() }
         scan(dest)
-        return dl.name
+        return name
     }
 
     /** Linkteki APK'yı indirip TV'ye kurar; dosya adını döndürür. */
@@ -595,7 +611,13 @@ object TvFiles {
     }
 
     fun mkdir(dir: String, name: String) = check(sh("mkdir -p ${q("$dir/$name")} 2>&1"), "Klasör oluşturma")
-    fun rename(f: TvFile, newName: String) = check(sh("mv ${q(f.path)} ${q(f.path.substringBeforeLast('/') + "/" + newName)} 2>&1"), "Yeniden adlandırma")
+    fun rename(f: TvFile, newName: String) {
+        val dir = f.path.substringBeforeLast('/')
+        // Yalnızca harf büyüklüğü değişiyorsa "var olan" dosya kendisidir
+        if (!newName.equals(f.name, ignoreCase = true) && namesIn(dir).any { it.equals(newName, ignoreCase = true) })
+            throw IOException("Bu klasörde aynı adlı bir dosya ya da klasör zaten var")
+        check(sh("mv ${q(f.path)} ${q(f.path.substringBeforeLast('/') + "/" + newName)} 2>&1"), "Yeniden adlandırma")
+    }
     fun delete(f: TvFile) = check(sh("rm -rf ${q(f.path)} 2>&1"), "Silme")
 
     /** TV'deki dosyayı telefonun İndirilenler/TV Kumanda klasörüne indirir. */

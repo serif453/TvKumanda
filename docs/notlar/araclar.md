@@ -89,3 +89,12 @@ bir yardımcı uygulama (açılışta kendiliğinden başlayan) gerekecek; bu, S
   ADB sunucusu, port yönlendirme; uygulamada hiç kullanılmıyordu) silindi.
 - **Gelişmiş tuşlar bölümü kaldırıldı (v0.148, Serif'in isteği):** Medya tuşları ve Sistem kısayolları yalnızca Kumanda'daki 🎵 ve fn tuşlarından açılır (aynı `ToolSheet`, `ToolId`'ler duruyor).
 - **v0.149 (Serif'in isteği):** "Ses sınırı" aracı kaldırıldı (`VolumeCapTool`, `ToolId.VOLUME_CAP`); nöbetçide `vol_max` desteği duruyor ama her ADB bağlantısında eskiden açık kalmış sınır kapatılır. "Uygulamalar" bölümü "Sistem" başlığına katıldı.
+- **İnceleme düzeltmeleri, 1. aşama (15 Aralık 2026; Antigravity raporu + Claude, `ToolFixesTest`):**
+  - Ekran kaydı: Durdur ile kendiliğinden bitiş üst üste gelince ikinci çekme kaydın tek kopyasını silebiliyordu; `pull` yalnızca
+    RECORDING / ON_TV aşamasında başlar, TV'deki kopya telefondaki sağlamsa silinir, hata olursa "TV'de alınmamış kayıt" görünür.
+  - Dosya gönder / linkten indir: aynı adlı dosyanın üzerine yazılmaz, `freeName` "film (1).mp4" verir (soru sorulmaz, gönderim
+    bölünmesin). Yeniden adlandırma var olan adı reddeder.
+  - Nöbetçi canlılığı: süreç numarası yetmez, `/proc/<pid>/cmdline` içinde `Watcher` aranır (metin telefonda ayrıştırılır).
+  - Telefon zamanlayıcısı: kendi `WakeLock`'u (30 sn), `WifiNet.init` ve Wi-Fi için en çok 5 sn bekleme.
+  - DLNA Sunucu: küçük resim de `sharedItem` denetiminden geçer; `byebye` ayrı iş parçacığında. Bildirim numaraları: 3001 Cast,
+    3002 DLNA, 3003 canlı yayın.

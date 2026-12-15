@@ -100,3 +100,10 @@ Chromecast, DLNA ve telefonu DLNA sunucusu yapma üzerinde çalışırken okunur
 - Çözüm: `AppSettings.castCompat` ("cast_uyumluluk"; Huawei/Honor'da varsayılan açık). Açıkken `searchCc` → `probeLinkedTv()`:
   kumanda bağlıysa TV'nin 8009 portu denenir, açıksa `linkedCastTv` listeye eklenir (`withLinkedTv`, aynı IP iki kez yok).
 - `TvDiscovery.onStartDiscoveryFailed` artık teşhis kaydına yazıyor (taramanın hata kodu görünsün).
+
+## Yayının bitişi (15 Aralık 2026)
+- TV'deki oynatıcı kapanınca (`CLOSE` ya da RECEIVER_STATUS'ta oturumun kaybolması, `CastClient.appGone`) `onAppClosed` → "Bitti".
+  Eskiden uygulama "oynatılıyor"da kalıyordu. Kendi kapatmamızda (`stopApp`) oturum önce unutulur, bildirim gelmez.
+- Bitti/hata olunca `MediaSession` etkinliği kapatılır; açık kalırsa telefonun ses tuşları TV'ye gitmeye devam eder.
+- Oynatıcı kapandıktan ya da hatadan sonra "oynat" dosyayı kaldığı yerden yeniden gönderir (`replayCurrent`).
+- TS parçaları 64 KB tamponla yazılır. CORS `*` ve `TrustAll` bilerek duruyor (Chromecast için gerekli).

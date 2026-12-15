@@ -122,7 +122,10 @@ class MediaServer(private val context: Context) {
             return
         }
         writeHead(out, "200 OK", mapOf("Content-Type" to "video/mp2t", "Content-Length" to segment.bytes.toString()))
-        if (method == "GET") openStream(entry.uri, segment.start).use { TsHls.writeSegment(it, entry.index, segment, out) }
+        if (method == "GET") openStream(entry.uri, segment.start).use {
+            // Tamponsuz her 188 baytlık TS paketi ayrı bir ağ yazması oluyordu
+            TsHls.writeSegment(it, entry.index, segment, java.io.BufferedOutputStream(out, 64 * 1024))
+        }
     }
 
     /** Bellekteki küçük bir dosyayı (ör. altyazı) son yayının yanında sunar. */

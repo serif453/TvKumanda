@@ -412,7 +412,7 @@ class LiveService : Service() {
 
     companion object {
         private const val CHANNEL = "canli"
-        private const val ID = 3002
+        private const val ID = 3003   // 3001 Cast, 3002 DLNA Sunucu: aynı numara birbirinin bildirimini siler
         private const val RATE = 44100
         const val ACTION_STOP = "com.serif.tvkumanda.CANLI_DURDUR"
         private const val EXTRA_CODE = "code"
