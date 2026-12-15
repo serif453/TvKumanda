@@ -583,7 +583,7 @@ private fun FileBrowserPage(startDir: String?, onClose: () -> Unit) {
                                             when {
                                                 f.dir -> dir = f.path
                                                 mime?.startsWith("image/") == true -> run {
-                                                    io { TvFiles.preview(context, f).let { android.graphics.BitmapFactory.decodeFile(it.absolutePath)!!.asImageBitmapSafe() } }
+                                                    io { decodeFitted(TvFiles.preview(context, f)) }
                                                         .onSuccess { preview = it }.onFailure { result = ToolResult(false, errorText(it)) }
                                                 }
                                                 else -> selected = f
@@ -690,6 +690,13 @@ private fun FileBrowserPage(startDir: String?, onClose: () -> Unit) {
             }
         }
     }
+}
+
+private fun decodeFitted(f: java.io.File): ImageBitmap {
+    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(f.absolutePath, o)
+    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = imageSample(o.outWidth, o.outHeight, 2048) }
+    return (android.graphics.BitmapFactory.decodeFile(f.absolutePath, opts) ?: throw java.io.IOException("Fotoğraf açılamadı")).asImageBitmapSafe()
 }
 
 private fun android.graphics.Bitmap.asImageBitmapSafe(): ImageBitmap {

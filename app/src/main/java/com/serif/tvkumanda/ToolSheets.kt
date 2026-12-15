@@ -424,6 +424,8 @@ private fun ScreenshotTool() {
     var saved by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ToolResult?>(null) }
 
+    var saving by remember { mutableStateOf(false) }
+
     fun capture() {
         busy = true; result = null; saved = false
         run {
@@ -450,11 +452,15 @@ private fun ScreenshotTool() {
         Text("Korumalı uygulamalarda (Netflix vb.) video kısmı siyah çıkar.", color = Pal.Sub, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondaryButton(if (saved) "Kaydedildi" else "Kaydet", Modifier.weight(1f), enabled = !saved) {
+            SecondaryButton(if (saved) "Kaydedildi" else "Kaydet", Modifier.weight(1f), enabled = !saved && !saving) {
                 val f = shot ?: return@SecondaryButton
-                runCatching { saveToGallery(context, f) }
-                    .onSuccess { saved = true; result = ToolResult(true, "Galeride \"TV Kumanda\" albümüne kaydedildi") }
-                    .onFailure { result = ToolResult(false, errorText(it)) }
+                saving = true
+                run {
+                    io { saveToGallery(context, f) }
+                        .onSuccess { saved = true; result = ToolResult(true, "Galeride \"TV Kumanda\" albümüne kaydedildi") }
+                        .onFailure { result = ToolResult(false, errorText(it)) }
+                    saving = false
+                }
             }
             SecondaryButton("Paylaş", Modifier.weight(1f)) {
                 val f = shot ?: return@SecondaryButton
@@ -481,7 +487,12 @@ private fun saveToGallery(context: android.content.Context, f: File) {
     }
     val resolver = context.contentResolver
     val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: throw java.io.IOException("Galeriye yazılamadı")
-    resolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+    try {
+        resolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+    } catch (e: Exception) {
+        runCatching { resolver.delete(uri, null, null) }   // galeride boş kayıt kalmasın
+        throw e
+    }
 }
 
 // ---------------- 6. Animasyon hızı ----------------

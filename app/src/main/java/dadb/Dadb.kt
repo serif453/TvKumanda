@@ -64,7 +64,7 @@ interface Dadb : AutoCloseable {
 
     @Throws(IOException::class)
     fun pull(dst: File, remotePath: String) {
-        pull(dst.sink(append = false), remotePath)
+        dst.sink(append = false).use { pull(it, remotePath) }   // TV Kumanda: özgünü hata olunca dosyayı açık bırakıyordu
     }
 
     @Throws(IOException::class)

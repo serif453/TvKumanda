@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     private var volumeProvider: android.media.VolumeProvider? = null
     private lateinit var thumbLib: MediaLibrary
     private var notifKey = ""
-    private var artFor: Long? = null
+    private var artFor: android.net.Uri? = null
     private var artBitmap: android.graphics.Bitmap? = null
     // "Paylaş" ile gelen dosyalar (bağlantı kurulunca oynatılır)
     private var castTabTick by mutableStateOf(0)
@@ -139,6 +139,8 @@ class MainActivity : ComponentActivity() {
     // Kaldığın yerden devam (video)
     private var currentUri: android.net.Uri? = null
     private var currentMime: String? = null
+    /** Her yayın denemesinin numarası: durdurulan ya da yerine yenisi başlayan hazırlık yarıda bırakılır. */
+    @Volatile private var castGen = 0
     private var autoAdvancing = false
     // Altyazı (videoya göre hatırlanır)
     private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -423,21 +425,25 @@ class MainActivity : ComponentActivity() {
     private fun reconnectAfterReboot() {
         val ip = currentIp
         val link = remote
+        val gen = ++connGen
+        if (link === adb) adb.dropLink()   // TV kapandı; cevap bekleyen işler boşuna takılmasın
         state = ConnState.CONNECTING
         message = "TV yeniden başlıyor…"
         DiagLog.log("TV yeniden başlatıldı, açılması bekleniyor: $ip")
         scope.launch {
             delay(25_000)
             repeat(32) {
-                if (state != ConnState.CONNECTING || currentIp != ip) return@launch
+                if (gen != connGen) return@launch
                 try {
                     val model = withContext(io) { link.connectTo(ip) }
+                    if (gen != connGen) { closeIfStale(link); return@launch }
                     onConnected(model, ip)
                     return@launch
                 } catch (_: Exception) {
                     delay(5_000)
                 }
             }
+            if (gen != connGen) return@launch
             state = ConnState.ERROR
             message = "TV yeniden başladıktan sonra bağlanamadı"
             DiagLog.log("TV yeniden başladıktan sonra bağlanamadı: $ip")
@@ -462,8 +468,7 @@ class MainActivity : ComponentActivity() {
         lostByNetwork = false
         pairing = false
         closeTyping()
-        if (old === adb) adb.dropLink()
-        Thread { runCatching { old.close() } }.start()
+        closeLink(old)
         if (state == ConnState.CONNECTED) DiagLog.log("Bağlantı kullanıcı tarafından kapatıldı")
         state = ConnState.IDLE
         fastMode = false
@@ -496,8 +501,7 @@ class MainActivity : ComponentActivity() {
         DiagLog.log("Bağlantı türü değişti: ${methodLabel()}")
         pairing = false
         closeTyping()
-        if (old === adb) adb.dropLink()
-        Thread { old.close() }.start()
+        closeLink(old)
         state = ConnState.IDLE
         fastMode = false
         apps = emptyList()
@@ -509,15 +513,18 @@ class MainActivity : ComponentActivity() {
     // ---------- Standart bağlantı: eşleştirme ----------
 
     private fun startPairing(ip: String) {
+        val gen = connGen   // bu arada kesilir ya da başka TV'ye geçilirse kod penceresi açılmaz
         state = ConnState.CONNECTING
         message = "Eşleştirme başlatılıyor… TV'de kod görünecek"
         scope.launch {
             try {
                 withContext(io) { atv.startPairing(ip) }
+                if (gen != connGen) return@launch
                 pairingError = ""
                 pairing = true
                 message = "TV ekranındaki kodu gir"
             } catch (e: Exception) {
+                if (gen != connGen) return@launch
                 state = ConnState.ERROR
                 message = "Eşleştirme başlatılamadı: ${e.message ?: e.javaClass.simpleName}"
                 DiagLog.log("Eşleştirme başlatılamadı: $ip — ${e.javaClass.simpleName}: ${e.message.orEmpty()}")
@@ -526,27 +533,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun submitPairingCode(code: String) {
+        val gen = connGen
+        val ip = currentIp
         scope.launch {
             try {
                 withContext(io) { atv.finishPairing(code) }
+                if (gen != connGen) return@launch
                 pairing = false
                 message = "Eşleşti, bağlanıyor…"
-                DiagLog.log("Eşleşti: $currentIp")
-                val model = withContext(io) { atv.connectTo(currentIp) }
-                onConnected(model, currentIp)
+                DiagLog.log("Eşleşti: $ip")
+                val model = withContext(io) { atv.connectTo(ip) }
+                if (gen != connGen) { closeIfStale(atv); return@launch }
+                onConnected(model, ip)
             } catch (e: AtvRemote.BadCode) {
+                if (gen != connGen) return@launch
                 pairingError = e.message ?: "Kod hatalı"   // pencere açık kalır, yeniden denenebilir
                 DiagLog.log("Eşleştirme kodu kabul edilmedi")
             } catch (e: Exception) {
+                if (gen != connGen) return@launch
                 pairing = false
                 state = ConnState.ERROR
                 message = "Eşleştirilemedi: ${e.message ?: e.javaClass.simpleName}"
-                DiagLog.log("Eşleştirilemedi: $currentIp — ${e.javaClass.simpleName}: ${e.message.orEmpty()}")
+                DiagLog.log("Eşleştirilemedi: $ip — ${e.javaClass.simpleName}: ${e.message.orEmpty()}")
             }
         }
     }
 
     private fun cancelPairing() {
+        connGen++
         pairing = false
         scope.launch(io) { atv.cancelPairing() }
         state = ConnState.IDLE
@@ -630,8 +644,7 @@ class MainActivity : ComponentActivity() {
             connGen++
             pairing = false
             closeTyping()
-            if (old === adb) adb.dropLink()
-            Thread { runCatching { old.close() } }.start()
+            closeLink(old)
             state = ConnState.ERROR
             fastMode = false
             apps = emptyList()
@@ -655,7 +668,16 @@ class MainActivity : ComponentActivity() {
     /** Eski bir denemenin geç gelen başarısı: o bağlantı artık kullanılmıyorsa kapatılır. */
     private fun closeIfStale(link: RemoteLink) {
         if (remote !== link || (state != ConnState.CONNECTING && state != ConnState.CONNECTED))
-            Thread { runCatching { link.close() } }.start()
+            closeLink(link)
+    }
+
+    /**
+     * Bağlantıyı, bağlanma işleriyle aynı sırada kapatır. Ayrı bir iş parçacığında gecikince, hemen ardından kurulan
+     * yeni bağlantıyı kapatabiliyordu ("Kes" ve hemen "Bağlan", TV ya da bağlantı türü değiştirme).
+     */
+    private fun closeLink(link: RemoteLink) {
+        if (link === adb) adb.dropLink()
+        scope.launch(io) { runCatching { link.close() } }
     }
 
     /** Bağlantı hatasını sade cümleye çevirir. */
@@ -985,6 +1007,8 @@ class MainActivity : ComponentActivity() {
         }
         currentUri = uri
         currentMime = knownMime
+        val gen = ++castGen
+        fun stillWanted() { if (gen != castGen) throw kotlin.coroutines.cancellation.CancellationException("yayın değişti") }
         // TV'de müzik başlıyorsa telefonda çalan müzik susar (iki yerden aynı anda çalmasın)
         if (kind == MediaKind.MUSIC) PhonePlayer.stop()
         askNotificationPermissionOnce()
@@ -1015,6 +1039,7 @@ class MainActivity : ComponentActivity() {
             try {
                 if (route == CastRoute.DLNA) {
                     withContext(castIo) {
+                        stillWanted()
                         val url = castSource(uri, mime, ip)
                         // Bağlı olduğumuz TV ise ve uykudaysa önce uyandırılır
                         if (dev!!.ip == currentIp && state == ConnState.CONNECTED) wakeTvIfAsleep(ip, waitForCast = false)
@@ -1024,15 +1049,18 @@ class MainActivity : ComponentActivity() {
                         if (startAt > 0) runCatching { Thread.sleep(800); dlnaClient.seek(dev, startAt) }
                         dlnaClient.volume(dev)?.let { v -> runOnUiThread { castVolumeKnown = v; cast = cast.copy(volume = v) } }
                     }
+                    if (gen != castGen) return@launch
                     if (kind == MediaKind.PHOTO) cast = cast.copy(phase = CastPhase.PLAYING)
                     startCastPolling()
                     return@launch
                 }
                 withContext(castIo) {
+                    stillWanted()
                     val url = if (localTs) {
                         castStage("Video hazırlanıyor…")
                         var shown = -1
                         mediaServer.publishTs(uri, ip) { percent ->
+                            stillWanted()   // uzun tarama "durdur"u bekletmesin
                             val step = percent / 10 * 10
                             if (step != shown) { shown = step; castStage("Video hazırlanıyor… %$step") }
                         }
@@ -1040,7 +1068,7 @@ class MainActivity : ComponentActivity() {
                     // Altyazı: SRT → WebVTT, telefondaki sunucudan
                     val subUrl = subUri?.let { su ->
                         runCatching {
-                            val raw = contentResolver.openInputStream(su)!!.use { it.readBytes() }
+                            val raw = contentResolver.openInputStream(su)!!.use { it.readAtMost(5_000_000) }
                             mediaServer.publishBytes(Subtitles.convert(raw), "text/vtt; charset=utf-8", ip)
                         }.getOrElse { runOnUiThread { toast("Altyazı dosyası okunamadı") }; null }
                     }
@@ -1048,16 +1076,20 @@ class MainActivity : ComponentActivity() {
                     if (state == ConnState.CONNECTED && ip == currentIp) wakeTvIfAsleep(ip)
                     if (!castClient.isConnected || castClient.connectedIp != ip)
                         castStage(if (ccOther == null) "TV'ye bağlanılıyor…" else "${ccOther.name} cihazına bağlanılıyor…")
+                    stillWanted()
                     castClient.connect(ip)
                     if (!castClient.hasReceiver) {
                         castStage("TV'de oynatıcı açılıyor…")
                         castClient.prepareReceiver()
                     }
+                    stillWanted()
                     castStage("Dosya yükleniyor…")
                     castClient.load(url, if (localTs) TsHls.MIME else mime, title, startAt, subUrl)
                 }
+                if (gen != castGen) return@launch
                 startCastPolling()
             } catch (e: Exception) {
+                if (gen != castGen) return@launch
                 val webFailed = isWebUri(uri) && e.message.orEmpty().contains("açamadı")
                 cast = cast.copy(
                     phase = CastPhase.ERROR,
@@ -1181,12 +1213,12 @@ class MainActivity : ComponentActivity() {
 
         // Kapak/küçük resim (dosya değişince bir kez yüklenir)
         val item = c.item
-        if (item != null && artFor != item.id) {
-            artFor = item.id
+        if (item != null && artFor != item.uri) {
+            artFor = item.uri
             artBitmap = null
             scope.launch {
                 val bmp = withContext(Dispatchers.IO) { runCatching { thumbLib.thumbnail(item, 512) }.getOrNull() }
-                if (artFor == item.id) { artBitmap = bmp; notifKey = ""; syncMediaSession(cast) }
+                if (artFor == item.uri) { artBitmap = bmp; notifKey = ""; syncMediaSession(cast) }
             }
         }
         // Bildirim yalnızca ad/durum değişince güncellenir (konum her saniye değil)
@@ -1857,6 +1889,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun castStop() {
+        castGen++
         val stoppedRoute = cast.route
         saveResumePosition()
         currentUri = null

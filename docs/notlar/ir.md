@@ -34,3 +34,4 @@ Telefonun kızılötesi vericisiyle kumanda ve IR kod veritabanları üzerinde �
     kablo/uydu biçimleri) atlanır. Lisans şartları: Serif 1 Kasım 2026'da irdb'de issue açtı; `IrdbCodes.NOTICE` listede ve
     README'de. **irdb verisi repoya da konmaz** (testler uydurma satırlarla).
 - **Kaldırma (1 Kasım 2026, Serif'in isteği):** TV seçimindeki IR kumanda kartına basılı tutunca menü: Yeniden adlandır · Kaldır (onay sorar). Kumanda sayfasındaki ⋮ menüsünde de "Unut" yerine "Kaldır".
+- **Basılı tuş (15 Aralık 2026):** basılıyken kumanda/kod değişirse tekrar durmuyordu; `IrKey` tekrarı `finally` içinde keser.

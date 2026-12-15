@@ -114,7 +114,10 @@ class LiveService : Service() {
             try {
                 setup(screen, tvIp, code, data)
             } catch (e: Throwable) {
-                fail(e)
+                if (!stopping) fail(e)   // kurulurken durdurulduysa çıkan hata gerçek bir hata değildir
+            } finally {
+                // Kurulum sürerken Durdur'a basıldıysa sonradan açılanlar da kapatılır (yoksa yakalama arkada sürüyordu)
+                if (stopping) releaseAll()
             }
         }.apply { isDaemon = true }.start()
         return START_NOT_STICKY
@@ -131,6 +134,7 @@ class LiveService : Service() {
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val proj = mpm.getMediaProjection(code, data) ?: throw IllegalStateException("Ekran yakalama başlatılamadı")
         projection = proj
+        if (stopping) return
         // Android 14: sesi/görüntüyü kurmadan önce geri çağrı eklenmeli; kullanıcı sistemden durdurursa yayın biter
         proj.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { DiagLog.log("Canlı yayın: ekran yakalama sistem tarafından durduruldu"); cleanup(); stopSelf() }
@@ -162,6 +166,7 @@ class LiveService : Service() {
             try {
                 val pair = buildAudio(proj)
                 rec = pair.first; aac = pair.second
+                audioRecord = rec; audioCodec = aac
             } catch (e: Exception) {
                 if (!screen) throw e
                 audioErr = e.message   // görüntülü yayın sessiz devam eder
@@ -172,6 +177,7 @@ class LiveService : Service() {
 
         val muxer: TsMuxer? = if (screen) TsMuxer(hasVideo = true, hasAudio = rec != null, baseUs = baseUs) { b, key -> srv.publish(b, key) } else null
 
+        if (stopping) return
         if (screen) {
             val (w, h) = screenSize().let { LiveSize.fit(it.first, it.second) }
             val enc = buildVideo(w, h)
@@ -186,7 +192,6 @@ class LiveService : Service() {
             start("canli-goruntu") { videoLoop(vc, muxer!!) }
         }
         if (rec != null && aac != null) {
-            audioRecord = rec; audioCodec = aac
             val emit: (ByteArray, Long) -> Unit = { adts, pts ->
                 if (muxer != null) muxer.writeAudio(adts, pts) else srv.publish(adts, true)
             }
@@ -199,8 +204,10 @@ class LiveService : Service() {
                 try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
             }
         }
-        if (stopping) return
-        LiveStream.phase = LiveStream.Phase.LIVE
+        synchronized(this) {
+            if (stopping) return
+            LiveStream.phase = LiveStream.Phase.LIVE
+        }
         DiagLog.log("Canlı yayın başladı (${if (screen) "ekran" else "ses"}${if (screen) ", ${LiveStream.sizeText}" else ""}${if (screen && rec == null) ", sessiz" else ""}${audioErr?.let { ", ses hatası: $it" }.orEmpty()})")
     }
 
@@ -349,20 +356,23 @@ class LiveService : Service() {
         stopping = true
         val list = synchronized(threads) { ArrayList(threads) }
         list.forEach { if (it !== Thread.currentThread()) runCatching { it.join(300) } }
-        runCatching { audioRecord?.stop() }
-        runCatching { audioRecord?.release() }
-        runCatching { audioCodec?.stop() }
-        runCatching { audioCodec?.release() }
-        runCatching { display?.release() }
-        runCatching { videoCodec?.stop() }
-        runCatching { videoCodec?.release() }
-        runCatching { projection?.stop() }
-        runCatching { server?.stop() }
+        releaseAll()
         runCatching { wifiLock?.release() }
         runCatching { wakeLock?.release() }
         if (LiveStream.phase != LiveStream.Phase.ERROR) LiveStream.phase = LiveStream.Phase.IDLE
         LiveStream.viewers = 0
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+    }
+
+    /** Yakalama ve yayın parçalarını kapatır; birden çok kez çağrılabilir. */
+    @Synchronized
+    private fun releaseAll() {
+        audioRecord?.let { r -> runCatching { r.stop() }; runCatching { r.release() } }; audioRecord = null
+        audioCodec?.let { c -> runCatching { c.stop() }; runCatching { c.release() } }; audioCodec = null
+        display?.let { d -> runCatching { d.release() } }; display = null
+        videoCodec?.let { c -> runCatching { c.stop() }; runCatching { c.release() } }; videoCodec = null
+        projection?.let { p -> runCatching { p.stop() } }; projection = null
+        server?.let { s -> runCatching { s.stop() } }; server = null
     }
 
     @Suppress("DEPRECATION")

@@ -353,12 +353,17 @@ object TvFiles {
         val sizes = remotes.map { sh("stat -c %s ${q(it)}").trim().toLongOrNull() ?: 0L }
         val create = sh("pm install-create -r -t -S ${sizes.sum()} 2>&1")
         val session = Regex("""\[(\d+)]""").find(create)?.groupValues?.get(1) ?: throw IOException(friendlyInstallError(create.trim()))
-        remotes.forEachIndexed { i, r ->
+        // Yarıda kalan kurulum TV'de yer kaplamasın diye her hatada iptal edilir
+        try { remotes.forEachIndexed { i, r ->
             val w = sh("pm install-write -S ${sizes[i]} $session part$i ${q(r)} 2>&1")
-            if (!w.contains("Success")) { sh("pm install-abandon $session"); throw IOException(friendlyInstallError(w.trim())) }
+            if (!w.contains("Success")) throw IOException(friendlyInstallError(w.trim()))
         }
         val commit = sh("pm install-commit $session 2>&1")
         if (!commit.contains("Success")) throw IOException(friendlyInstallError(commit.trim()))
+        } catch (e: Exception) {
+            runCatching { sh("pm install-abandon $session") }
+            throw e
+        }
     }
 
     private fun friendlyInstallError(m: String): String = when {

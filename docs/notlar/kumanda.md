@@ -163,6 +163,11 @@ Kumanda sekmesi, cam tasarım, ses çubuğu ve TV seçimi üzerinde çalışırk
   - `MessageQueue`: okuma hata verince bekleyen herkes uyandırılır (özgün dadb'de uyandırılmıyordu).
   - Dosya aktarımında nabız susmaz, sabırlıdır: 45 sn boyunca TV'den hiçbir şey (onay bile) gelmezse hat kesilir; aktarım kendisi
     yeniden bağlanıp bir kez baştan dener (`onLinkLost` çağrılmaz, ikisi çakışır).
+- **Bağlantı geçişleri (15 Aralık 2026, inceleme 2. aşama):**
+  - Kapatma her zaman `closeLink` ile, bağlanmayla aynı sırada (`io`) yapılır; ayrı `Thread` gecikince yeni bağlantıyı kapatıyordu.
+  - `connGen` artık eşleştirmede ve TV yeniden başlatmada da denetlenir; eşleştirme iptali de numarayı artırır.
+  - `AtvRemote.close()` adresi siler: geç kalan bir tuş ya da yazı, kesilmiş bağlantıyı gizlice yeniden kuramaz. `socket`/`out`
+    yalnızca `linkLock` içinde birlikte değişir. `connectTo` yarım kalmış eşleştirmeyi de kapatır.
 - **Oyun kolu (5 Kasım 2026, Serif'in isteği ve onayladığı önizleme):** "Daha fazla" penceresinde TV ayarları'nın yanında
   "Oyun kolu" kutucuğu → `GamepadPage.kt` (yatay, tam ekran, sistem çubukları gizli, ekran kararmaz). Yön dönüşü için
   `MainActivity` manifestte `configChanges` aldı (yeniden oluşturulmasın; bağlantı ve durum korunur), sayfa kapanınca dikeye döner.

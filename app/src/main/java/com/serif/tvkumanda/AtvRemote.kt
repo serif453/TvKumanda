@@ -46,7 +46,9 @@ class AtvRemote(private val context: Context) : RemoteLink {
     // Kumanda kanalı
     @Volatile private var socket: SSLSocket? = null
     @Volatile private var out: OutputStream? = null
-    private var host = ""
+    @Volatile private var host = ""
+    /** [socket] ve [out] birlikte değişir; kısa süreli kilit (bağlanırken tutulan ana kilit beklenmesin diye ayrı). */
+    private val linkLock = Any()
     @Volatile private var activeFeatures = RemoteMsg.FEATURES
     // ---- Yazı kutusu (IME) durumu ----
     // Kurallar sofa-remote (MIT, github.com/andreconde21/sofa-remote) ile doğrulandı:
@@ -102,6 +104,7 @@ class AtvRemote(private val context: Context) : RemoteLink {
 
     @Synchronized
     override fun connectTo(ip: String): String {
+        cancelPairing()   // yarım kalmış eşleştirme: TV'de kod ekranı açık kalmasın
         closeRemote()
         host = ip
         if (!prefs.getBoolean(pairedKey(ip), false)) throw PairingRequired("Eşleştirme gerekli")
@@ -174,8 +177,7 @@ class AtvRemote(private val context: Context) : RemoteLink {
 
         // TV en geç 5 sn'de bir ping atar; 12 sn sessizlik bağlantının koptuğunu gösterir (eskiden 20 sn)
         s.soTimeout = 12_000
-        socket = s
-        out = o
+        synchronized(linkLock) { socket = s; out = o }
         Thread({ readLoop(s, inp, o) }, "atv-reader").apply { isDaemon = true }.start()
     }
 
@@ -185,11 +187,9 @@ class AtvRemote(private val context: Context) : RemoteLink {
         } catch (_: Exception) {
         }
         runCatching { s.close() }
-        if (socket === s) {
-            socket = null
-            out = null
-            onDisconnected?.invoke()
-        }
+        // Kontrol ve silme tek adımda: arada kurulan yeni bağlantı silinmesin
+        val mine = synchronized(linkLock) { (socket === s).also { if (it) { socket = null; out = null } } }
+        if (mine) onDisconnected?.invoke()
     }
 
     private fun handle(m: PbMsg, o: OutputStream) {
@@ -261,6 +261,7 @@ class AtvRemote(private val context: Context) : RemoteLink {
 
     /** Gönderir; bağlantı kopmuşsa bir kez yeniden bağlanıp tekrar dener. */
     private fun send(payload: ByteArray) {
+        val target = host
         val o = out
         if (o != null) {
             try {
@@ -270,9 +271,12 @@ class AtvRemote(private val context: Context) : RemoteLink {
             }
         }
         synchronized(this) {
-            if (host.isEmpty()) throw IOException("Önce TV'ye bağlan")
-            closeRemote()
-            openRemote(host)
+            // Beklerken bağlantı kesildiyse ya da başka TV'ye geçildiyse geç kalan tuş bağlantıyı diriltmez
+            if (target.isEmpty() || host != target) throw IOException("Önce TV'ye bağlan")
+            if (out == null || out === o) {       // başka bir iş bu arada yenilediyse ona dokunulmaz
+                closeRemote()
+                openRemote(target)
+            }
         }
         write(out ?: throw IOException("Bağlantı kurulamadı"), payload)
     }
@@ -439,6 +443,7 @@ class AtvRemote(private val context: Context) : RemoteLink {
     @Synchronized
     override fun close() {
         cancelPairing()
+        host = ""
         closeRemote()
     }
 
@@ -447,9 +452,7 @@ class AtvRemote(private val context: Context) : RemoteLink {
         imeHint = ""
         currentApp = ""
         blindText = ""
-        val s = socket
-        socket = null
-        out = null
+        val s = synchronized(linkLock) { socket.also { socket = null; out = null } }
         runCatching { s?.close() }
     }
 

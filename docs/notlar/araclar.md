@@ -98,3 +98,6 @@ bir yardımcı uygulama (açılışta kendiliğinden başlayan) gerekecek; bu, S
   - Telefon zamanlayıcısı: kendi `WakeLock`'u (30 sn), `WifiNet.init` ve Wi-Fi için en çok 5 sn bekleme.
   - DLNA Sunucu: küçük resim de `sharedItem` denetiminden geçer; `byebye` ayrı iş parçacığında. Bildirim numaraları: 3001 Cast,
     3002 DLNA, 3003 canlı yayın.
+- **İnceleme düzeltmeleri, 2. aşama (15 Aralık 2026):** galeriye kaydetme arka planda, yarıda kalırsa boş kayıt silinir; TV'deki büyük
+  fotoğraf baştan küçük açılır (`imageSample`); seçilen `.ir`/altyazı dosyası sınırlı okunur (`readAtMost`); parçalı kurulum her hatada
+  iptal edilir (`install-abandon`).

@@ -33,4 +33,17 @@ class ToolFixesTest {
         assertTrue(gone("""{"status":{"volume":{"level":0.5}}}"""))
         assertFalse(gone("""{"type":"RECEIVER_STATUS"}"""))
     }
+
+    @Test fun buyukFotografKucukAcilir() {
+        assertEquals(1, imageSample(1920, 1080, 2048))
+        assertEquals(1, imageSample(2560, 1440, 2048))
+        assertEquals(2, imageSample(4000, 3000, 2048))
+        assertEquals(8, imageSample(9000, 16320, 2048))
+        assertEquals(1, imageSample(-1, -1, 2048))   // boyutu okunamayan dosya
+    }
+
+    @Test fun buyukDosyaBellegeAlinmaz() {
+        assertEquals(1000, ByteArray(1000).inputStream().readAtMost(1000).size)
+        assertTrue(runCatching { ByteArray(50_000).inputStream().readAtMost(40_000) }.exceptionOrNull() is java.io.IOException)
+    }
 }

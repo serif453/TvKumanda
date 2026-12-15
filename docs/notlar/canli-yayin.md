@@ -19,3 +19,6 @@ Ekran yansıtma ve telefonu TV hoparlörü yapma üzerinde çalışırken okunur
     Gecikmeyi azaltma (TS'teki 1 sn PTS payını kısaltmak; Serif'e VLC → Gelişmiş → Ağ önbelleği 300 ms önerildi) Serif
     "şimdilik" deyip ertelendi. Yarım saniyenin altı ancak TV'ye ayrı alıcı uygulamayla olur (sorulacak).
     Telefon sesini kısma seçeneği yok (yakalamanın ses seviyesinden etkilenip etkilenmediği belirsiz).
+
+- **Kurulurken durdurma (15 Aralık 2026):** kurulum ayrı iş parçacığında; o sürerken Durdur'a basılınca sonradan açılan yakalama
+  arkada sürüyordu. Kurulum bitince `stopping` ise `releaseAll()` yeniden çağrılır.

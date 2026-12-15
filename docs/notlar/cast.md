@@ -107,3 +107,7 @@ Chromecast, DLNA ve telefonu DLNA sunucusu yapma üzerinde çalışırken okunur
 - Bitti/hata olunca `MediaSession` etkinliği kapatılır; açık kalırsa telefonun ses tuşları TV'ye gitmeye devam eder.
 - Oynatıcı kapandıktan ya da hatadan sonra "oynat" dosyayı kaldığı yerden yeniden gönderir (`replayCurrent`).
 - TS parçaları 64 KB tamponla yazılır. CORS `*` ve `TrustAll` bilerek duruyor (Chromecast için gerekli).
+- `castGen`: durdurulan ya da yerine yenisi başlayan yayının hazırlığı yarıda bırakılır (`stillWanted`); TS taraması "durdur"u bekletmez,
+  eski denemenin hatası yeni yayının ekranına yazılmaz. Paylaşılan dosyaların numarası (`id < 0`) tekrar ettiği için kapak adresle tutulur.
+- **Ölçüm (15 Aralık 2026, bilgisayarda, 196 MB TS):** tarama 55 ms, yani süreyi telefonun depolaması belirler; kodu hızlandırmaya
+  gerek yok. Parça gönderme 64 KB tamponla 58 MB'ta ~250 → ~40 ms. Telefonda ekran akıcılığı ölçülmedi.

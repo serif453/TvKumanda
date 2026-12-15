@@ -207,8 +207,7 @@ private fun IrAddPage(onClose: () -> Unit, onSaved: (String) -> Unit) {
                 withContext(Dispatchers.IO) {
                     val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("dosya açılamadı")
-                    if (bytes.size > 1_000_000) error("dosya çok büyük, bir kumanda dosyası seç")
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readAtMost(1_000_000) } ?: error("dosya açılamadı")
                     (name ?: "Kumanda") to IrDb.parseFlipper(String(bytes, Charsets.UTF_8))
                 }
             }
@@ -705,9 +704,11 @@ private fun IrKey(keys: Map<String, String>, name: String, modifier: Modifier, r
                         delay(450)
                         while (isActive) { IrSender.send(context, code, newPress = false); delay(120) }
                     }
-                    tryAwaitRelease()
-                    job?.cancel()
-                    pressed = false
+                    // Basılıyken kod değişirse (başka kumanda seçildi) bekleme yarıda kesilir; tekrar yine de durmalı
+                    try { tryAwaitRelease() } finally {
+                        job?.cancel()
+                        pressed = false
+                    }
                 })
             }),
         contentAlignment = Alignment.Center,

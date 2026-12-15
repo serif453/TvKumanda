@@ -182,11 +182,15 @@ internal fun ScreenRecTool() {
             Text("Kayıt hazır${f?.let { " · ${mb(it.length())}" }.orEmpty()}", color = Pal.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryButton(if (saved) "Kaydedildi" else "Galeriye kaydet", Modifier.weight(1f), enabled = !saved) {
+                SecondaryButton(if (saved) "Kaydedildi" else "Galeriye kaydet", Modifier.weight(1f), enabled = !saved && !busy) {
                     val ff = f ?: return@SecondaryButton
-                    runCatching { saveVideoToGallery(context, ff) }
-                        .onSuccess { saved = true; result = ToolResult(true, "Galeride \"TV Kumanda\" klasörüne kaydedildi") }
-                        .onFailure { result = ToolResult(false, errorText(it)) }
+                    busy = true
+                    run {
+                        io { saveVideoToGallery(context, ff) }
+                            .onSuccess { saved = true; result = ToolResult(true, "Galeride \"TV Kumanda\" klasörüne kaydedildi") }
+                            .onFailure { result = ToolResult(false, errorText(it)) }
+                        busy = false
+                    }
                 }
                 SecondaryButton("Paylaş", Modifier.weight(1f)) {
                     val ff = f ?: return@SecondaryButton
@@ -216,7 +220,12 @@ private fun saveVideoToGallery(context: Context, f: File) {
     }
     val resolver = context.contentResolver
     val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: throw java.io.IOException("Galeriye yazılamadı")
-    resolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+    try {
+        resolver.openOutputStream(uri)!!.use { out -> f.inputStream().use { it.copyTo(out) } }
+    } catch (e: Exception) {
+        runCatching { resolver.delete(uri, null, null) }   // galeride boş kayıt kalmasın
+        throw e
+    }
 }
 
 // ---------------- TV'ye gönderme ----------------

@@ -209,7 +209,8 @@ class MediaLibrary private constructor(private val context: Context) {
 
     // Müzikte kapak albüm başına bir kez yüklenir (albümdeki her şarkı için ayrı ayrı değil)
     private fun thumbKey(item: MediaItem, px: Int) =
-        if (item.kind == MediaKind.MUSIC && item.albumId != 0L) "MUSIC-ALBUM:${item.albumId}:$px" else "${item.kind}:${item.id}:$px"
+        if (item.kind == MediaKind.MUSIC && item.albumId != 0L) "MUSIC-ALBUM:${item.albumId}:$px" else if (item.id < 0) "${item.uri}:$px"   // paylaşılan dosyaların numarası her paylaşımda baştan başlar
+        else "${item.kind}:${item.id}:$px"
 
     /** Önbellekte hazır küçük resim (yüklemez; ekranda boş kutu titremesin diye). */
     fun cachedThumbnail(item: MediaItem, px: Int = 320): Bitmap? = thumbs.get(thumbKey(item, px))
@@ -232,11 +233,7 @@ class MediaLibrary private constructor(private val context: Context) {
      * (2'nin kuvvetiyle; en boy oranı bozulmaz). Yön (EXIF) düzeltilir. Bloklayıcıdır.
      */
     fun fullImage(item: MediaItem, maxPx: Int = 2048): Bitmap? = runCatching {
-        fun sample(w: Int, h: Int): Int {
-            val s = maxOf(w, h); var ss = 1
-            while (s / ss > maxPx * 5 / 4) ss *= 2
-            return ss
-        }
+        fun sample(w: Int, h: Int) = imageSample(w, h, maxPx)
         if (Build.VERSION.SDK_INT >= 28) {
             val src = android.graphics.ImageDecoder.createSource(context.contentResolver, item.uri)
             android.graphics.ImageDecoder.decodeBitmap(src) { dec, info, _ ->
@@ -267,5 +264,24 @@ class MediaLibrary private constructor(private val context: Context) {
             val art = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), item.albumId)
             context.contentResolver.openInputStream(art)?.use { android.graphics.BitmapFactory.decodeStream(it) }
         }.getOrNull()
+    }
+}
+
+/** Görüntünün uzun kenarını ~[maxPx] yapacak küçültme oranı (2'nin kuvveti); baştan küçük açılınca bellek harcanmaz. */
+internal fun imageSample(w: Int, h: Int, maxPx: Int): Int {
+    val s = maxOf(w, h); var ss = 1
+    while (s / ss > maxPx * 5 / 4) ss *= 2
+    return ss
+}
+
+/** En fazla [limit] bayt okur; dosya daha büyükse belleği doldurmadan hata verir. */
+internal fun java.io.InputStream.readAtMost(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    while (true) {
+        val n = read(buf)
+        if (n < 0) return out.toByteArray()
+        if (out.size() + n > limit) throw java.io.IOException("Dosya çok büyük, yanlış dosya seçilmiş olabilir")
+        out.write(buf, 0, n)
     }
 }
