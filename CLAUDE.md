@@ -89,8 +89,9 @@ Tek modül (`app`), Jetpack Compose, paket `com.serif.tvkumanda`. Ayrıntılar p
 - Kısayollar: ilk sürüm hazır (7 Kasım 2026); sırada ana ekrana kısayol, widget / hızlı ayar kutusu, zamanlı çalıştırma.
 - Cast: TS temel yolu eklendi (`docs/notlar/cast.md`); sırada ses çevirme, sonra MKV (Windows'taki Airflow benzeri).
 - **Linux kumanda (19 Aralık 2026):** ayrı depo `~/Projeler/tv-kumanda-linux`, yalnızca yerelde (Serif GitHub istemedi).
-  Compose Desktop, Standart bağlantı, telefondaki cam arayüzün karşılığı; ağda bulma, eşleştirme Philips'te çalıştı.
-  `AtvRemote`/`AtvProtocol`/`VoiceDsp` buradan kopya: düzeltme orada da yapılmalı (`docs/notlar/linux-kumanda.md`).
+  Compose Desktop, Standart bağlantı + isteğe bağlı ADB (20 Aralık: uygulama satırı, 4 araç kutusu, Araçlar; TV'de
+  denenmedi), telefondaki cam arayüzün karşılığı; ağda bulma, eşleştirme Philips'te çalıştı. `AtvRemote`/`AtvProtocol`/
+  `VoiceDsp`/`dadb`/`SysInfo`/`PerfStats` buradan kopya: düzeltme orada da yapılmalı (`docs/notlar/linux-kumanda.md`).
 - İleride: uygulamanın adı "TV Everything" gibi bir şey olabilir.
 - **BT Kumanda (bilgisayar, 6 Aralık):** ayrı depoya taşındı: `serif453/mi-box-mi-tv-stick-linux-remote` (yerelde
   `~/Projeler/mi-box-mi-tv-stick-linux-remote`). Burada `bilgisayar/` yalnızca yönlendirme; geçmiş ve nedenler
