@@ -64,6 +64,7 @@ Tek modül (`app`), Jetpack Compose, paket `com.serif.tvkumanda`. Ayrıntılar p
   - Bluetooth kumanda (deneysel): telefon Wi-Fi'sız cihaza BLE kumanda olarak görünür, `BleRemote.kt` + `HidKeys.kt` (`docs/notlar/bluetooth-kumanda.md`).
   - Kısayollar: `ShortcutsScreen.kt` (ekran, düzenleyiciler) + `Shortcuts.kt` (adım modeli, JSON kaydı, şablonlar, adım motoru; `ShortcutsTest`); TV ile konuşan kısım `MainActivity.runShortcut` (`docs/notlar/kumanda.md` → Kısayollar).
   - Ayarlar: sol üstteki ⚙️ → tam sayfa `SettingsPage`, değerler `AppSettings` (`AppSettings.kt`; `docs/notlar/kumanda.md`).
+  - Linux (bilgisayar) sürümü: ayrı depo, `docs/notlar/linux-kumanda.md`.
 - **Testler** `app/src/test`: saf kod test edilir (protokoller, DLNA, altyazı, ağ, canlı yayın, ekran kaydı, sistem bilgisi,
   performans, IR).
 - Serif'in TV'si: Philips (TPV) 2021/22 UHD, MediaTek MT5895, 4 × Cortex-A73, Android 11, yalnızca 32 bit, 2.7 GB RAM.
@@ -87,6 +88,9 @@ Tek modül (`app`), Jetpack Compose, paket `com.serif.tvkumanda`. Ayrıntılar p
 - Gerçek TV'de denenecekler: ekran kaydı, ekran yansıtma, hoparlör (hangi gönderme yolu Philips'te işliyor?).
 - Kısayollar: ilk sürüm hazır (7 Kasım 2026); sırada ana ekrana kısayol, widget / hızlı ayar kutusu, zamanlı çalıştırma.
 - Cast: TS temel yolu eklendi (`docs/notlar/cast.md`); sırada ses çevirme, sonra MKV (Windows'taki Airflow benzeri).
+- **Linux kumanda (19 Aralık 2026):** ayrı depo `~/Projeler/tv-kumanda-linux`, yalnızca yerelde (Serif GitHub istemedi).
+  Compose Desktop, Standart bağlantı, telefondaki cam arayüzün karşılığı; ağda bulma, eşleştirme Philips'te çalıştı.
+  `AtvRemote`/`AtvProtocol`/`VoiceDsp` buradan kopya: düzeltme orada da yapılmalı (`docs/notlar/linux-kumanda.md`).
 - İleride: uygulamanın adı "TV Everything" gibi bir şey olabilir.
 - **BT Kumanda (bilgisayar, 6 Aralık):** ayrı depoya taşındı: `serif453/mi-box-mi-tv-stick-linux-remote` (yerelde
   `~/Projeler/mi-box-mi-tv-stick-linux-remote`). Burada `bilgisayar/` yalnızca yönlendirme; geçmiş ve nedenler
