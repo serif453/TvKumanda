@@ -17,7 +17,12 @@ bir `CLAUDE.md` var).
   **Gerçek TV'de hiç denenmedi** (ilk bağlantıda TV'de izin sorusu çıkacağı için Serif'siz denenmedi).
   Serif TV'de denedi, 3. adıma geçildi.
 - **Hızlı mod ve fare eklendi (20 Aralık, 3. adım):** gerçek uygulama simgeleri ve adları, ⌄ → "Fare (ADB)", Ayarlar'da
-  fare hızı. Derlendi, testler geçti, kuruldu; **gerçek TV'de denenmedi.** Sırada: TV'de şu an çalan.
+  fare hızı. Derlendi, testler geçti, kuruldu; **gerçek TV'de denenmedi.** Sırada: Serif TV'de deneyecek (uygulama
+  satırında gerçek simgeler, fare: imleç / tık / kaydırma, fare hızı yeterli mi), sonra TV'de şu an çalan.
+- **Paylaşma fikri (20 Aralık, Serif sordu, karar verilmedi):** Serif "uygulama baya güçlü oldu, Linux'ta paylaşmak iyi
+  mi" dedi. Önerim: şimdilik yerelde; önce gerçek TV'de deneme ve düzeltmeler, telefon uygulaması herkese açılınca
+  GitHub'a koyup birlikte duyurmak (AUR kolay, Flathub sonra). Açık sorular: arayüz dili (telefonla birlikte karar),
+  iki depodaki kopya kodun bakımı. Yayından önce depoda gizli bilgi taraması yapılacak. Serif "koy" demeden GitHub yok.
 
 ## Nasıl yapıldı, neden
 
