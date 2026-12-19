@@ -15,8 +15,9 @@ bir `CLAUDE.md` var).
 - **ADB eklendi (20 Aralık, Serif'in planı: 1. ve 2. adım):** isteğe bağlı ADB bağlantısı, uygulama satırı, kumandada
   4 araç kutusu, Araçlar sayfası (21 araç). Derlendi, testler geçti, önizleme resimleriyle bakıldı, `./kur.sh` ile kuruldu.
   **Gerçek TV'de hiç denenmedi** (ilk bağlantıda TV'de izin sorusu çıkacağı için Serif'siz denenmedi).
-- Sırada (Serif'in planı, 3. adım): fare ve hızlı mod (TV'de çalışan yardımcı; uygulama simgeleri ve gerçek adlar da
-  onunla gelir). Sonra TV'de şu an çalan.
+  Serif TV'de denedi, 3. adıma geçildi.
+- **Hızlı mod ve fare eklendi (20 Aralık, 3. adım):** gerçek uygulama simgeleri ve adları, ⌄ → "Fare (ADB)", Ayarlar'da
+  fare hızı. Derlendi, testler geçti, kuruldu; **gerçek TV'de denenmedi.** Sırada: TV'de şu an çalan.
 
 ## Nasıl yapıldı, neden
 
@@ -58,9 +59,19 @@ bir `CLAUDE.md` var).
   hâli; indirme İndirilenler/TV Kumanda, `xdg-user-dir`), `TvTools.kt` (telefondaki TvTools + TvAdvanced birleşik),
   `SysInfo.kt` / `PerfStats.kt` (birebir kopya, testleriyle), `AdbUi.kt` (uygulama satırı, düzenleme, araç satırı,
   ADB anahtarı), `Tools.kt` (Araçlar sayfası, ortak parçalar), `FileTools.kt`, `SystemTools.kt` (araç sayfaları).
-- **Hızlı mod yok:** telefonda TV'ye uygulamanın kendi APK'sı gönderilip `KeyServer` çalıştırılıyor; bilgisayarda APK
-  yok (oturumda Android SDK da yok). Sonuç: uygulama satırında simge yerine baş harfli renkli kutular, adlar paket
-  adından (bilinen uygulamalar `knownApps` listesinde), fare yok. 3. adımda ele alınacak.
+- **Hızlı mod (3. adım):** telefonda TV'ye uygulamanın kendi APK'sı gönderilip `KeyServer` çalıştırılıyor. Bilgisayarda
+  Android SDK yok, yardımcı derlenemiyor; bu yüzden telefon uygulamasının **yayınlanmış v0.185 APK'sı** (GitHub sürümü,
+  2,2 MB, Serif'in onayıyla) `src/main/resources/yardimci/tvkumanda-0.185.apk` olarak uygulamanın içinde. TV'de
+  `/data/local/tmp/tvk-linux-0185.apk` (telefonunkiler `tvkumanda-*.apk`; ad farklı ki ikisi birbirinin dosyasını
+  silmesin, aynı anda bağlı olabilsin). Yardımcı başlamazsa eski yol: baş harfli kutular, adlar paket adından, fare yok.
+  **Telefonda `KeyServer.java` değişirse** buradaki APK'yı yeni sürümle değiştir, `HELPER_APK`/`SERVER_PATH`'teki
+  sürüm numarasını artır (TV eski kopyayı silip yenisini alır).
+- Uygulama listesi önbelleği (`apps_<ip>.txt`) yardımcının ham satırları: simgeler de saklanır, açılışta anında görünür.
+- **Fare (`MouseUi.kt`):** ⌄ → "Fare (ADB)" yön dairesinin yerine fare yüzeyi koyar (o oturumluk, hatırlanmaz). Bilgisayar
+  faresi alanın üstünde gezince göreceli hareket (`m dx dy`, kesirler biriktirilir), sol tuş basılı tut/bırak (`d`/`u`,
+  tık ve sürükleme ikisi de), sağ tuş Geri, tekerlek `w ±1`. Alandan çıkınca basılı tuş bırakılır. Gönderim telefondaki
+  `MouseQueue` ile (birikenler birleşir, kuyruk oluşmaz; birebir kopya, testiyle). Hız Ayarlar'da 5 kademe
+  (`mouse_speed`). "30 kare" isteği yanlış anlaşılmıştı (Serif başka bir şey için söylemiş): saniyede 30 gönderim sınırı yok.
 - **Araçlar sayfası:** pencerenin tamamını kaplar (⌄ menüsü → Araçlar, Daha fazla → Araçlar, Ctrl + A). Kumandadaki
   4 kutu aracı doğrudan açar; geri tuşu (ya da Esc) kumandaya döner. ADB isteyen araç ADB yokken açılmaz, sayfada
   ADB anahtarı gösterilir. Uyku zamanlayıcısı ve Panodan yaz ADB istemez.
